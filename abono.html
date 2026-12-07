@@ -245,6 +245,7 @@
         .he-wa-generated-btn { width: 100%; min-height: 52px; margin: 0 0 10px; border: 0; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 9px; background: #25D366; color: #fff; font-weight: 800; font-size: 1rem; box-shadow: 0 9px 22px rgba(37,211,102,.23); }
         .he-wa-generated-btn:active { transform: scale(.97); }
         .he-wa-generated-btn:disabled { opacity: .58; cursor: wait; }
+        #btn-recibo-compartir[hidden], #aviso-recibo-compartir[hidden] { display: none !important; }
     </style>
     
     <script src="homeeasy-core.js?v=3.5.2"></script>
@@ -1146,6 +1147,8 @@
 
             if (json.status === "success") {
                 abonoRegistroEstado = 'registrado';
+                document.getElementById("btn-recibo-compartir").hidden = true;
+                document.getElementById("aviso-recibo-compartir").hidden = true;
                 // Disponible aunque WhatsApp cargue tarde o falle su carga inicial.
                 abonoDocumentoWhatsappConfirmado = {
                     pdfBase64: pdfBase64,
