@@ -280,6 +280,8 @@
         <h3>¡Pago Registrado!</h3>
         <p>El abono fue guardado y el saldo actualizado. Ahora puedes ver el PDF, enviarlo por WhatsApp o volver al menú.</p>
         <button id="btn-recibo-whatsapp" class="he-wa-generated-btn" type="button" onclick="enviarReciboWhatsapp()"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Enviar por WhatsApp</button>
+        <button id="btn-recibo-compartir" class="he-wa-generated-btn" type="button" hidden onclick="compartirReciboManual()"><i class="fas fa-share-nodes" aria-hidden="true"></i> Compartir PDF desde el teléfono</button>
+        <p id="aviso-recibo-compartir" hidden style="font-size:.76rem;line-height:1.4;margin:8px 0;color:#777;">Antes de compartirlo, revisa el chat del cliente para evitar duplicados.</p>
         <button class="btn-success-home" onclick="window.location.replace('index.html')">Volver al Menú</button>
     </div>
 </div>
@@ -744,6 +746,57 @@
     var abonoIntento = null;
     var abonoDocumentoWhatsappConfirmado = null;
 
+    // Alternativa local independiente del Bridge/WAHA; nunca registra otro abono.
+    // Se ejecuta desde un clic directo para conservar la activación de Web Share en iOS.
+    function compartirReciboManual() {
+        if (abonoRegistroEstado !== 'registrado' || !abonoDocumentoWhatsappConfirmado ||
+            !abonoDocumentoWhatsappConfirmado.pdfBase64) {
+            Swal.fire({icon:'warning',title:'Recibo no disponible',
+                text:'Abre el historial y confirma que el recibo quedó registrado.',
+                confirmButtonColor:'#a6455a'});
+            return;
+        }
+        try {
+            var doc = abonoDocumentoWhatsappConfirmado;
+            var binary = atob(doc.pdfBase64);
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            var file = new File([bytes], doc.filename || 'Recibo_HomeEasy.pdf', {type:'application/pdf'});
+
+            function descargarPDF() {
+                var url = URL.createObjectURL(file);
+                var link = document.createElement('a');
+                link.href = url;
+                link.download = file.name;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+            }
+
+            if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+                navigator.share({files:[file],title:'Recibo de abono HomeEasy'}).catch(function(error) {
+                    if (error && error.name === 'AbortError') return; // El usuario canceló.
+                    descargarPDF();
+                    Swal.fire({icon:'info',title:'PDF preparado',
+                        text:'No se pudo abrir el menú de compartir. Usa el PDF descargado para enviarlo desde WhatsApp.',
+                        confirmButtonColor:'#a6455a'});
+                });
+            } else {
+                descargarPDF();
+                Swal.fire({icon:'info',title:'PDF preparado',
+                    text:'Tu navegador no permite compartir archivos directamente. Adjunta el PDF descargado desde WhatsApp.',
+                    confirmButtonColor:'#a6455a'});
+            }
+        } catch (error) {
+            Swal.fire({icon:'error',title:'No se pudo preparar el PDF',
+                text:'Utiliza «Ver o descargar PDF» para guardarlo y compartirlo manualmente.',
+                confirmButtonColor:'#a6455a'});
+        }
+    }
+
     async function enviarReciboWhatsapp() {
         var boton = document.getElementById('btn-recibo-whatsapp');
         if (!boton || boton.disabled) return;
@@ -768,11 +821,19 @@
                 throw new Error('El módulo de WhatsApp no está preparado.');
             }
             // Envía el PDF del recibo registrado sin repetir escrituras financieras.
-            await acciones.sendStoredDocument({
+            var resultadoWhatsapp = await acciones.sendStoredDocument({
                 ...abonoDocumentoWhatsappConfirmado,
                 documentType:'abono',resend:false,source:'generado'
             });
+            // Si el Bridge falla o no confirma la entrega, permitir compartir el PDF local.
+            // Nunca efectuar un segundo POST de envío ni un segundo registro de abono.
+            if (!resultadoWhatsapp || resultadoWhatsapp.delivery !== 'SENT' || resultadoWhatsapp.ok !== true) {
+                document.getElementById('btn-recibo-compartir').hidden = false;
+                document.getElementById('aviso-recibo-compartir').hidden = false;
+            }
         } catch (errorWhatsapp) {
+            document.getElementById('btn-recibo-compartir').hidden = false;
+            document.getElementById('aviso-recibo-compartir').hidden = false;
             await Swal.fire({
                 icon:'warning',title:'WhatsApp no disponible',
                 text:'El recibo ya quedó registrado. No debes repetir el abono. ' +
