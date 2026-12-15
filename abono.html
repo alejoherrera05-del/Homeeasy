@@ -228,7 +228,24 @@
 
         .loading-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 9999; justify-content: center; align-items: center; }
         .glass-loader { background: rgba(255, 255, 255, 0.95); border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 25px; padding: 35px 30px; box-shadow: 0 15px 40px rgba(0,0,0,0.1); text-align: center; width: 85%; max-width: 340px; }
-                .hommy-loader { width: 140px; height: auto; margin-bottom: 15px; }
+                .hommy-loader { width: 200px; max-width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; margin-bottom: 12px; }
+        #loading .glass-loader, #success-modal .success-box { box-sizing: border-box; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+        #success-modal .hommy-remate, #success-modal .hommy-complete .success-icon { display: none; }
+        #success-modal .hommy-complete { animation: none; padding: 18px 24px 24px; }
+        #success-modal .hommy-loader { margin: 0; pointer-events: none; }
+        #success-modal .hommy-complete .hommy-remate { display: block; color: #775726; font-size: .83rem; font-weight: 700; margin: 4px 0 12px; }
+        #success-modal .hommy-complete p { margin-bottom: 16px; }
+        @media (max-height: 630px) {
+            #loading .glass-loader, #success-modal .hommy-complete { padding: 14px 18px; }
+            #loading .hommy-loader, #success-modal .hommy-loader { width: min(180px, 27vh); margin-bottom: 4px; }
+            #success-modal .hommy-complete .hommy-remate { margin: 0 0 6px; }
+            #success-modal .hommy-complete h3 { font-size: 1.3rem; margin-bottom: 6px; }
+            #success-modal .hommy-complete p { font-size: .85rem; margin-bottom: 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #loading .step-item { transition: none; }
+            #loading .fa-spin, #success-modal .success-box { animation: none; }
+        }
         .step-item { font-size: 0.85rem; color: #777; font-weight: 600; opacity: 0.4; transition: all 0.3s; margin-bottom: 10px; display: flex; align-items: center; justify-content: start; gap: 10px; text-align: left; }
         .step-active { opacity: 1; color: var(--homeeasy-wine); font-weight: 800; }
         .step-check { opacity: 1; color: #2ecc71; font-weight: 700; }
@@ -257,12 +274,13 @@
   <script defer src="homeeasy-back.js?v=1.2"></script>
   <link rel="stylesheet" href="homeeasy-header.css?v=2.5">
   <script defer src="homeeasy-header.js?v=2.5"></script>
+  <script defer src="hommy-loader.js"></script>
 </head>
 <body ontouchstart="">
 
 <div id="loading" class="loading-overlay">
     <div class="glass-loader">
-        <img src="Hommycompleto.png" class="hommy-loader" alt="Hommy" onerror="this.src='hommy.png'">
+        <img src="Hommycompleto.png" class="hommy-loader" data-hommy-frames="buscar pago sincronizar exito" data-html2canvas-ignore="true" alt="Hommy" onerror="this.onerror=null;this.src='hommy.png'">
         <h6 style="color:var(--homeeasy-wine); font-weight: 800; letter-spacing: 1px; margin-bottom: 5px;">PROCESANDO...</h6>
         <p class="small text-muted mb-4">Hommy está registrando el abono</p>
         
@@ -277,6 +295,7 @@
 
 <div id="success-modal" class="success-overlay">
     <div class="success-box">
+        <span class="hommy-remate"></span>
         <div class="success-icon"><i class="fas fa-check"></i></div>
         <h3>¡Pago Registrado!</h3>
         <p>El abono fue guardado y el saldo actualizado. Ahora puedes ver el PDF, enviarlo por WhatsApp o volver al menú.</p>
@@ -681,6 +700,14 @@
     ];
 
     function setStep(num, status) {
+        if (window.HomeEasyHommyStep) {
+            try { return window.HomeEasyHommyStep(num, status, pintarPasoHommy); }
+            catch (error) { console.warn('Se continúa con la vista de carga original.', error); }
+        }
+        pintarPasoHommy(num, status);
+    }
+
+    function pintarPasoHommy(num, status) {
         var step = document.getElementById('step-' + num);
         if (status === 'active') {
             step.classList.add('step-active');
