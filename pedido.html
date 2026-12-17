@@ -223,6 +223,7 @@
     <script src="homeeasy-page-guard.js?v=20261008"></script>
     <script defer src="homeeasy-whatsapp-doc-actions.js?v=20261118"></script>
     <script src="homeeasy-docs.js?v=4.7"></script>
+    <script defer src="homeeasy-pedidos.js?v=1"></script>
   <link rel="stylesheet" href="homeeasy-back.css?v=1.1">
   <script defer src="homeeasy-back.js?v=1.2"></script>
   <link rel="stylesheet" href="homeeasy-header.css?v=2.5">
@@ -370,6 +371,10 @@
         </div>
 
         <button class="btn btn-homeeasy no-print" id="btnProcesar" onclick="finalizar()"><i class="fas fa-cloud-upload-alt me-2"></i> Generar Orden de Pedido</button>
+        <div id="pedido-revision" class="alert alert-warning mt-3 no-print" role="alert" hidden>
+            <p class="mb-2"></p>
+            <a class="alert-link">Revisar las órdenes del cliente</a>
+        </div>
     </div>
 
     <div class="pdf-footer">
@@ -775,7 +780,39 @@
         }
     }
 
+    let pedidoEnCurso = false;
+    let pedidoCerrado = false;
+
     async function finalizar() {
+        if (pedidoEnCurso || pedidoCerrado) return;
+        pedidoEnCurso = true;
+        const boton = document.getElementById('btnProcesar');
+        boton.disabled = true;
+        boton.setAttribute('aria-busy', 'true');
+        try {
+            if (!window.HomeEasyPedidos) throw new Error('No se pudo cargar la protección de pedidos. Recarga la página.');
+            await prepararPedido();
+        } catch (error) {
+            document.getElementById('loading').style.display = 'none';
+            alert(error.message || 'No pude preparar la orden.');
+        } finally {
+            pedidoEnCurso = false;
+            boton.disabled = pedidoCerrado;
+            boton.removeAttribute('aria-busy');
+        }
+    }
+
+    function revisarPedido(mensaje, cedula) {
+        pedidoCerrado = true;
+        document.getElementById('loading').style.display = 'none';
+        const aviso = document.getElementById('pedido-revision');
+        aviso.querySelector('p').textContent = mensaje;
+        aviso.querySelector('a').href = 'clientes.html?search=' + encodeURIComponent(cedula);
+        aviso.hidden = false;
+        aviso.scrollIntoView({block: 'center'});
+    }
+
+    async function prepararPedido() {
         await asegurarLibreriasPdf();
         // No emitir documentos con un encabezado predeterminado o desactualizado.
         // Capturar exactamente la configuración que ya figura en el formulario.
@@ -1108,59 +1145,51 @@
 
             const payloadType = isEditMode ? "edit_pedido" : "pedido";
 
-            const response = await fetch(URL_G, { 
-                method: 'POST', 
-                body: JSON.stringify({
-                    tipo: payloadType,
-                    numero: isEditMode ? editNum : undefined,
-                    numeroCotizacion: numeroCot || null,
-                    cedula: cedula,
-                    nombre: nombre,
-                    telefono: document.getElementById('telefono').value,
-                    email: email,
-                    direccion: document.getElementById('direccion').value,
-                    descripcion: descripcionTexto, 
-                    observaciones: notas,          
-                    valorTotal: totalFinal,
-                    abonoInicial: abonoInicial,
-                    itemsJSON: JSON.stringify(itemsJSON), 
-                    pdfBase64: pdfBase64,
-                    nombreArchivo: nombreArchivo
-                }) 
-            });
+            const resultado = await HomeEasyPedidos.save(URL_G, {
+                tipo: payloadType,
+                numero: isEditMode ? editNum : undefined,
+                numeroCotizacion: numeroCot || null,
+                cedula: cedula,
+                nombre: nombre,
+                telefono: document.getElementById('telefono').value,
+                email: email,
+                direccion: document.getElementById('direccion').value,
+                descripcion: descripcionTexto,
+                observaciones: notas,
+                valorTotal: totalFinal,
+                abonoInicial: abonoInicial,
+                itemsJSON: JSON.stringify(itemsJSON),
+                pdfBase64: pdfBase64,
+                nombreArchivo: nombreArchivo
+            }, Boolean(getClientesCache()[cedula]));
+            if (!resultado.saved) return revisarPedido(resultado.review, cedula);
+            pedidoCerrado = true;
+            setStep(3, 'check');
+            setStep(4, 'active');
 
-            const result = await response.json();
-            
-            if (result.status === "success") {
-                setStep(3, 'check'); 
-                setStep(4, 'active');
-                
-                setTimeout(() => {
-    setStep(4, 'check');
-    document.getElementById('loading').style.display = 'none';
-                    
-                    if(isEditMode) {
-                        document.getElementById('exito-msg').innerText = "La orden fue actualizada correctamente. Ahora puedes ver el PDF, enviarlo por WhatsApp o volver.";
-                    }
-                    
-                    const btnSuccess = document.getElementById('btn-success-home');
-                    if (returnCedula) {
-                        btnSuccess.setAttribute('onclick', `window.location.replace('clientes.html?search=${returnCedula}')`);
-                        btnSuccess.innerHTML = '<i class="fas fa-user me-2"></i> Volver al Cliente';
-                    } else {
-                        btnSuccess.setAttribute('onclick', `window.location.replace('index.html')`);
-                        btnSuccess.innerHTML = '<i class="fas fa-home me-2"></i> Volver al Menú';
-                    }
+            setTimeout(() => {
+                setStep(4, 'check');
+                document.getElementById('loading').style.display = 'none';
 
-                    document.getElementById('success-modal').style.display = 'flex';
-                }, 800);
-            } else { 
-                throw new Error(result.msg || "El servidor no respondió con éxito."); 
-            }
-        } catch (e) { 
-            alert("Error: No se pudo procesar. Intenta nuevamente."); 
-            console.error(e); 
-            loading.style.display = 'none'; 
+                if(isEditMode) {
+                    document.getElementById('exito-msg').innerText = "La orden fue actualizada correctamente. Ahora puedes ver el PDF, enviarlo por WhatsApp o volver.";
+                }
+
+                const btnSuccess = document.getElementById('btn-success-home');
+                if (returnCedula) {
+                    btnSuccess.setAttribute('onclick', `window.location.replace('clientes.html?search=${returnCedula}')`);
+                    btnSuccess.innerHTML = '<i class="fas fa-user me-2"></i> Volver al Cliente';
+                } else {
+                    btnSuccess.setAttribute('onclick', `window.location.replace('index.html')`);
+                    btnSuccess.innerHTML = '<i class="fas fa-home me-2"></i> Volver al Menú';
+                }
+
+                document.getElementById('success-modal').style.display = 'flex';
+            }, 800);
+        } catch (error) {
+            loading.style.display = 'none';
+            if (pedidoCerrado) return revisarPedido('La orden se guardó. Puedes consultarla en Clientes.', cedula);
+            alert(error.message || 'No pude preparar la orden. Revisa los datos.');
         }
     }
 
