@@ -24,6 +24,7 @@ final class NotificationTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         let body = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Aviso de prueba")).firstMatch
         let shown = body.waitForExistence(timeout: 25)
+        if shown { Thread.sleep(forTimeInterval: 1.1) }
         shot("aviso")
         XCTAssertTrue(shown)
     }
