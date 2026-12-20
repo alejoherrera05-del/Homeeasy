@@ -1,5 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
-  <title id="title">Monograma HomeEasy</title>
-  <rect width="1024" height="1024" fill="#FBFBFC"/>
-  <path fill="#B2566C" fill-rule="evenodd" d="M512 42 78 954h286V850h-92l240-548 240 548h-92v104h286L512 42Zm-45 570h90v180h-90V612Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1254 1254" role="img" aria-labelledby="title">
+<title id="title">Hommy · HomeEasy</title>
+<defs>
+  <linearGradient id="wine" x1="0" y1="0" x2=".16" y2="1">
+    <stop stop-color="#bd5469"/><stop offset=".55" stop-color="#a53851"/><stop offset="1" stop-color="#7a1f35"/>
+  </linearGradient>
+  <radialGradient id="shell" cx=".5" cy=".5" r=".55">
+    <stop stop-color="#71152b"/><stop offset=".66" stop-color="#8c1b37"/><stop offset="1" stop-color="#bb435c"/>
+  </radialGradient>
+  <linearGradient id="ear" x1=".3" y1="0" x2=".48" y2="1">
+    <stop stop-color="#e6ac55"/><stop offset=".22" stop-color="#ffe694"/><stop offset=".51" stop-color="#f3c266"/><stop offset="1" stop-color="#b8752b"/>
+  </linearGradient>
+  <linearGradient id="edge" x1="0" y1="0" x2=".12" y2="1">
+    <stop stop-color="#ac6623"/><stop offset=".32" stop-color="#e8ab49"/><stop offset=".9" stop-color="#f9cf73"/><stop offset="1" stop-color="#d6983c"/>
+  </linearGradient>
+  <radialGradient id="crown" cx=".6" cy=".32" r=".65">
+    <stop stop-color="#ffeaab"/><stop offset=".61" stop-color="#f6cc77"/><stop offset="1" stop-color="#e4a54c"/>
+  </radialGradient>
+  <linearGradient id="glass" x1=".2" y1="0" x2=".6" y2=".95">
+    <stop stop-color="#201b1d"/><stop offset=".55" stop-color="#2d2526"/><stop offset="1" stop-color="#201c20"/>
+  </linearGradient>
+  <linearGradient id="soft" x1=".4" y1=".05" x2=".6" y2=".84">
+    <stop stop-color="#f2d5c3" stop-opacity=".21"/><stop offset="1" stop-color="#f2d5c3" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="visor" x1=".2" y1="0" x2=".6" y2="1">
+    <stop stop-color="#f6c868"/><stop offset=".66" stop-color="#ffdf85"/><stop offset="1" stop-color="#f4be60"/>
+  </linearGradient>
+  <path id="screen" d="M627 557 C887 557 955 572 955 774 C955 983 900 1036 627 1036 C354 1036 299 983 299 774 C299 572 367 557 627 557Z"/>
+  <g id="side">
+    <path fill="#8e5127" d="M218 603 C121 603 118 709 118 771 S130 927 218 927Z"/>
+    <path fill="url(#ear)" d="M213 605 Q115 609 119 773 Q121 918 213 927Z"/>
+    <path fill="#fff0b4" d="M132 673 Q157 644 201 645 V690 Q150 691 123 732Z"/>
+    <path fill="#a4632b" opacity=".6" d="M145 646 Q106 775 152 893 Q122 859 118 775 Q116 687 145 646"/>
+    <rect x="192" y="599" width="53" height="332" rx="21" fill="#502d28"/>
+    <path fill="#82554a" d="M192 691V623 Q192 598 213 599 H225 V821Z"/>
+  </g>
+</defs>
+<rect width="1254" height="1254" fill="#fcf4e7"/>
+<g transform="rotate(-3 627 627)">
+  <g id="Carcasa">
+    <path fill="#67172a" d="M627 356 C1002 356 1036 450 1036 770 C1036 1020 951 1149 627 1149 C303 1149 218 1020 218 770 C218 450 252 356 627 356Z"/>
+    <path fill="url(#shell)" d="M627 335 C962 335 1031 427 1031 744 C1031 1018 939 1095 627 1095 C315 1095 223 1018 223 744 C223 427 292 335 627 335Z"/>
+    <use xlink:href="#side"/><use xlink:href="#side" transform="translate(1254 0) scale(-1 1)"/>
+    <path fill="#72172a" stroke="#521522" stroke-width="6" d="M465 1032 Q447 1073 455 1133 Q627 1166 799 1133 Q807 1073 789 1032Z"/>
+    <path fill="url(#wine)" d="M468 1038 Q459 1064 460 1083 Q627 1111 794 1083 Q795 1064 786 1038Z"/>
+  </g>
+  <g id="Pantalla">
+    <use xlink:href="#screen" fill="#55172a" stroke="#681b2e" stroke-width="48"/>
+    <use xlink:href="#screen" fill="url(#glass)" stroke="url(#edge)" stroke-width="35" paint-order="stroke"/>
+    <path d="M310 711 Q321 572 628 572 Q902 572 907 630 Q912 649 870 648 Q517 629 310 760Z" fill="url(#soft)"/>
+    <path d="M338 951 Q398 1043 627 1043 Q856 1043 916 951" fill="none" stroke="#fff0ad" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g id="Expresion" fill="#ffe68a">
+    <ellipse cx="457" cy="761" rx="64" ry="77"/>
+    <ellipse cx="797" cy="761" rx="64" ry="77"/>
+    <path d="M382 651 C403 621 466 606 502 629 C515 638 511 649 498 647 Q442 635 392 663 C379 670 374 661 382 651Z" fill="#ffd66a"/>
+    <path d="M750 631 C789 607 847 622 873 651 C881 662 873 671 861 663 Q810 636 755 648 C742 651 738 639 750 631Z" fill="#ffd66a"/>
+    <path d="M516 888 C511 875 520 870 533 876 Q627 920 721 876 C734 870 743 875 738 888 C703 970 551 970 516 888Z"/>
+  </g>
+  <g id="Gorra">
+    <ellipse cx="627" cy="134" rx="60" ry="40" fill="url(#ear)"/>
+    <path fill="url(#wine)" d="M194 596 Q172 589 193 454 C216 267 374 128 627 128 C880 128 1038 267 1061 454 Q1082 589 1060 596 C992 471 262 471 194 596Z"/>
+    <path fill="#842039" d="M251 532 Q289 183 539 142 H715 Q965 183 1003 532 Q627 388 251 532Z"/>
+    <path fill="url(#crown)" d="M279 504 C290 283 389 128 627 128 C865 128 964 283 975 504 Q627 341 279 504Z"/>
+    <path fill="#ffdf94" d="M302 371 Q360 138 627 128 Q367 182 302 371Z"/>
+    <path fill="#511521" d="M187 585 C228 451 479 417 627 421 C775 417 1026 451 1067 585 L1025 607 Q1009 542 965 570 C903 610 852 503 627 503 C402 503 351 610 289 570 Q245 542 229 607Z"/>
+    <path fill="#b87529" d="M231 544 C231 516 409 410 627 410 C845 410 1023 516 1023 544 Q1010 611 935 569 C715 454 539 454 319 569 Q244 611 231 544Z"/>
+    <path fill="url(#visor)" stroke="#cb8e3a" stroke-width="4" d="M235 529 C269 475 464 403 627 403 C790 403 985 475 1019 529 C1038 563 997 585 940 552 Q627 375 314 552 C257 585 216 563 235 529Z"/>
+    <path d="M247 558 Q261 577 314 549 Q627 372 940 549 Q993 577 1007 558 Q989 580 938 557 Q627 390 316 557 Q265 580 247 558Z" fill="#ffefa7"/>
+  </g>
+  <g id="HomeEasy" transform="translate(514.36 166) scale(.22)">
+    <path fill="#93213d" fill-rule="evenodd" d="M512 42 78 954h286V850h-92l240-548 240 548h-92v104h286L512 42Zm-45 570h90v180h-90V612Z"/>
+  </g>
+</g>
 </svg>
