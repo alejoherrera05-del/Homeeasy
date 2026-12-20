@@ -27,8 +27,13 @@ bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
 xcrun simctl install "$device" "$app"
 mkdir -p build/capturas
 pid=$(xcrun simctl launch "$device" "$bundle" | awk '{print $NF}')
-for n in 1 2 3; do
-  sleep 5
-  kill -0 "$pid"
-  xcrun simctl io "$device" screenshot "build/capturas/inicio-$n.png"
-done
+capture() {
+  sleep "$1"
+  xcrun simctl io "$device" screenshot "build/capturas/$2.png"
+}
+capture 19 acceso
+kill -0 "$pid"
+capture 24 permiso
+xcrun simctl terminate "$device" "$bundle" || true
+xcrun simctl launch "$device" "$bundle" -hommy.lock YES
+capture 12 bloqueo

@@ -23,6 +23,7 @@ jobs:
         working-directory: iphone
         run: |
           node build.mjs
+          cat simulator-captures.js >> www/iphone.js
           npx cap copy ios
           node tests.mjs
       - name: Compilar con Xcode
@@ -30,7 +31,7 @@ jobs:
         run: bash simulator.sh build
       - name: Arrancar iPhone
         working-directory: iphone
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: bash simulator.sh boot
       - name: Abrir Hommy y tomar capturas
         working-directory: iphone

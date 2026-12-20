@@ -1,4 +1,6 @@
 import UIKit
+import ARKit
+import AVFoundation
 import Capacitor
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -34,7 +36,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let screen = UIViewController()
         screen.view.backgroundColor = .systemBackground
         let button = UIButton(type: .system)
-        button.setTitle("Desbloquear Hommy", for: .normal)
+        button.setTitle("Desbloquear con Face ID o código", for: .normal)
         button.titleLabel?.font = .preferredFont(forTextStyle: .headline)
         button.addTarget(self, action: #selector(unlock), for: .touchUpInside)
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -101,7 +103,7 @@ final class HommyController: CAPBridgeViewController {
 public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "HommyPlugin"
     public let jsName = "Hommy"
-    public let pluginMethods: [CAPPluginMethod] = ["status", "lock", "alerts", "schedule"].map {
+    public let pluginMethods: [CAPPluginMethod] = ["status", "lock", "alerts", "schedule", "testAlert", "place"].map {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private let prefs = UserDefaults.standard
@@ -132,8 +134,8 @@ public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
             let request = self.generation
             guard call.getBool("enabled") == true else {
                 self.prefs.set(false, forKey: "hommy.alerts")
-                self.center.removePendingNotificationRequests(withIdentifiers: self.ids)
-                self.center.removeDeliveredNotifications(withIdentifiers: self.ids)
+                self.center.removePendingNotificationRequests(withIdentifiers: self.ids + ["hommy.test"])
+                self.center.removeDeliveredNotifications(withIdentifiers: self.ids + ["hommy.test"])
                 self.status(call)
                 return
             }
@@ -147,6 +149,55 @@ public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
                     self.status(call)
                 }
             }
+        }
+    }
+
+    @objc func testAlert(_ call: CAPPluginCall) {
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { call.reject("Permite las notificaciones de Hommy en Ajustes."); return }
+            let content = UNMutableNotificationContent()
+            content.title = "Hommy"
+            content.body = "Aviso de prueba. Las notificaciones locales funcionan."
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
+            self.center.add(UNNotificationRequest(identifier: "hommy.test", content: content, trigger: trigger)) { error in
+                if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
+            }
+        }
+    }
+
+    @objc func place(_ call: CAPPluginCall) {
+        guard ARWorldTrackingConfiguration.isSupported else {
+            call.reject("La cámara AR requiere un iPhone compatible. Puedes seguir usando la vista 3D.")
+            return
+        }
+        guard let w = call.getDouble("width"), let h = call.getDouble("height"),
+              (0.1...8).contains(w), (0.1...8).contains(h),
+              let encoded = call.getString("base64"), encoded.count <= 33554432,
+              let data = Data(base64Encoded: encoded), data.starts(with: [80,75,3,4]) else {
+            call.reject("Comprueba las medidas y el modelo."); return
+        }
+        AVCaptureDevice.requestAccess(for: .video) { allowed in
+            guard allowed else { call.reject("Permite Cámara en Ajustes para usar AR."); return }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".usdz")
+            defer { try? FileManager.default.removeItem(at: url) }
+            do {
+                try data.write(to: url)
+                let scene = try SCNScene(url: url, options: nil)
+                let model = scene.rootNode.clone()
+                DispatchQueue.main.async {
+                    guard let host = self.bridge?.viewController, host.presentedViewController == nil else {
+                        call.reject("Cierra la ventana actual y vuelve a intentar."); return
+                    }
+                    let scanner = WindowPreview()
+                    guard scanner.configure(model, Float(w), Float(h)) else {
+                        call.reject("No se pudo determinar el tamaño del modelo."); return
+                    }
+                    scanner.modalPresentationStyle = .fullScreen
+                    scanner.onFinish = { call.resolve() }
+                    host.present(scanner, animated: true)
+                }
+            } catch { call.reject("No se pudo cargar la tela en AR.") }
         }
     }
 
@@ -169,5 +220,151 @@ public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve()
         }
+    }
+}
+
+private final class WindowPreview: UIViewController {
+    var onFinish: (() -> Void)?
+    private let viewAR = ARSCNView()
+    private let content = SCNNode()
+    private let hint = UILabel()
+    private let fallback = UIButton(type: .system)
+    private var timer: Timer?
+    private var placed = false
+    private var lastTouch = CGPoint.zero
+    private var sizeText = ""
+
+    func configure(_ node: SCNNode, _ width: Float, _ height: Float) -> Bool {
+        let (lo, hi) = node.boundingBox
+        let dx = hi.x - lo.x, dy = hi.y - lo.y
+        guard dx > 0, dy > 0 else { return false }
+        node.pivot = SCNMatrix4MakeTranslation((lo.x + hi.x)/2, (lo.y + hi.y)/2, lo.z)
+        node.scale = SCNVector3(width/dx, height/dy, width/dx)
+        content.addChildNode(node)
+        content.isHidden = true
+        sizeText = String(format: "%.2f × %.2f m", width, height)
+        return true
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        viewAR.frame = view.bounds
+        viewAR.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        viewAR.autoenablesDefaultLighting = true
+        viewAR.scene.rootNode.addChildNode(content)
+        view.addSubview(viewAR)
+        viewAR.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(move(_:))))
+        hint.numberOfLines = 0
+        hint.textAlignment = .center
+        hint.textColor = .white
+        hint.font = .preferredFont(forTextStyle: .headline)
+        hint.backgroundColor = UIColor.black.withAlphaComponent(0.68)
+        let close = UIButton(type: .system)
+        close.setTitle("Cerrar", for: .normal)
+        close.addTarget(self, action: #selector(finish), for: .touchUpInside)
+        fallback.addTarget(self, action: #selector(action), for: .touchUpInside)
+        let bar = UIStackView(arrangedSubviews: [close, fallback])
+        bar.backgroundColor = .black
+        bar.distribution = .fillProportionally
+        bar.tintColor = .white
+        let safe = view.safeAreaLayoutGuide
+        for item in [hint,bar] as [UIView] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(item)
+            item.leadingAnchor.constraint(equalTo: safe.leadingAnchor).isActive = true
+            item.trailingAnchor.constraint(equalTo: safe.trailingAnchor).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            hint.topAnchor.constraint(equalTo: safe.topAnchor),
+            hint.heightAnchor.constraint(greaterThanOrEqualToConstant: 82),
+            bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            bar.heightAnchor.constraint(equalToConstant: 56)
+        ])
+        reset()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        let config = ARWorldTrackingConfiguration()
+        config.planeDetection = [.vertical]
+        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) {
+            config.sceneReconstruction = .meshWithClassification
+        }
+        viewAR.session.run(config)
+        timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in self?.scan() }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        timer?.invalidate()
+        viewAR.session.pause()
+        super.viewWillDisappear(animated)
+    }
+
+    @objc private func finish() { dismiss(animated: true, completion: onFinish) }
+
+    private func reset() {
+        placed = false
+        content.isHidden = true
+        hint.text = sizeText + "\nEncuadra la ventana y mueve el iPhone despacio."
+        fallback.setTitle("Usar pared al centro", for: .normal)
+    }
+
+    private func scan() {
+        guard !placed, let frame = viewAR.session.currentFrame, case .normal = frame.camera.trackingState else { return }
+        var nearest = Float.infinity
+        var candidate: SIMD3<Float>?
+        var normal = SIMD3<Float>.zero
+        let center = SIMD2<Float>(Float(viewAR.bounds.midX), Float(viewAR.bounds.midY))
+        for plane in frame.anchors.compactMap({ $0 as? ARPlaneAnchor }) where plane.alignment == .vertical && plane.classification == .window {
+            let point = plane.transform * SIMD4<Float>(plane.center, 1)
+            let projected = viewAR.projectPoint(SCNVector3(point.x, point.y, point.z))
+            let delta = simd_distance(center, SIMD2<Float>(projected.x, projected.y))
+            guard (0...1).contains(projected.z), delta < center.x * 0.85, delta < nearest else { continue }
+            nearest = delta
+            candidate = SIMD3<Float>(point.x,point.y,point.z)
+            let axis = plane.transform.columns.1
+            normal = SIMD3<Float>(axis.x,0,axis.z)
+        }
+        if let point = candidate { position(point, normal) }
+    }
+
+    private func position(_ point: SIMD3<Float>, _ axis: SIMD3<Float>) {
+        guard simd_length(axis) > 0.1, let camera = viewAR.pointOfView else { return }
+        var normal = simd_normalize(axis)
+        if simd_dot(camera.simdWorldPosition - point, normal) < 0 { normal = -normal }
+        content.eulerAngles = SCNVector3(0, atan2f(normal.x,normal.z), 0)
+        content.simdPosition = point + normal * 0.025
+        content.isHidden = false
+        placed = true
+        hint.text = sizeText + "\nArrastra para ajustar la posición."
+        fallback.setTitle("Buscar otra ventana", for: .normal)
+    }
+
+    @objc private func action() {
+        if placed { reset(); return }
+        let center = CGPoint(x: viewAR.bounds.midX, y: viewAR.bounds.midY)
+        guard let query = viewAR.raycastQuery(from: center, allowing: .existingPlaneInfinite, alignment: .vertical),
+              let hit = viewAR.session.raycast(query).first else {
+            hint.text = "Aún no se detecta la pared. Encuadra también el marco."
+            return
+        }
+        let p = hit.worldTransform.columns.3, n = hit.worldTransform.columns.1
+        position(SIMD3<Float>(p.x,p.y,p.z), SIMD3<Float>(n.x,0,n.z))
+    }
+
+    @objc private func move(_ gesture: UIPanGestureRecognizer) {
+        guard placed else { return }
+        let touch = gesture.location(in: viewAR)
+        defer { lastTouch = touch }
+        guard gesture.state == .changed else { return }
+        // The local X-Y plane stays parallel to the window regardless of camera angle.
+        var plane = content.simdWorldTransform
+        let y = plane.columns.1
+        plane.columns.1 = plane.columns.2
+        plane.columns.2 = -y
+        guard let start = viewAR.unprojectPoint(lastTouch, ontoPlane: plane),
+              let end = viewAR.unprojectPoint(touch, ontoPlane: plane),
+              simd_distance(start,end) < 1 else { return }
+        content.simdPosition += end - start
     }
 }

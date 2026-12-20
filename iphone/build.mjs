@@ -10,6 +10,15 @@ for(const name of readdirSync('..')){
   if (name==='login.html'){
     // Deja que el usuario decida cuándo abrir el teclado del iPhone.
     html=html.replace('setTimeout(()=>passwordInput.focus(),120)','')
+    .replace('<div class="options">', `<label class="remember" style="display:flex;gap:8px;margin:12px 0"><input type="checkbox" id="iphone-face">Mantener mi sesión con Face ID</label><div class="options">`)
+    .replace('await auth.signIn(email,password,{remember:rememberInput.checked});', 'const keep=await window.prepareFaceSession();await auth.signIn(email,password,{remember:keep||rememberInput.checked});')
+  }
+  if(name==='ar-homeeasy-v3.html'){
+    html=html.replace(/Cuando el modelo esté listo,[^<]+/,'Ingresa tus medidas y apunta a la ventana. Puedes ajustar la posición arrastrando.')
+      .replace('id="ar-button"', 'id="ar-button" aria-describedby="placement-note"')
+      .replace('Ver en mi espacio','Colocar en mi ventana')
+      .replace('<div class="viewer-footer">','<p id="placement-note" class="viewer-caption" role="status"></p><div class="viewer-footer">')
+      .replace('id="viewer"', 'id="viewer" ar-usdz-max-texture-size="1024"')
   }
   if (name==='calendario.html'){
     const saves=/localStorage\.setItem\(["']CACHE_EVENTOS["'], JSON\.stringify\(eventosGlobales\)\);/g
