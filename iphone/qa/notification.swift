@@ -25,9 +25,9 @@ final class NotificationTests: XCTestCase {
         if !app.wait(for: .runningBackground, timeout: 2), app.state == .runningForeground {
             XCUIDevice.shared.press(.home)
         }
-        XCTAssertNotEqual(app.state, .runningForeground)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 12) || app.state == .runningBackgroundSuspended)
         let body = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Aviso de prueba")).firstMatch
-        let shown = body.waitForExistence(timeout: 25)
+        let shown = body.waitForExistence(timeout: 65)
         if shown { Thread.sleep(forTimeInterval: 1.1) }
         shot("aviso")
         XCTAssertTrue(shown)

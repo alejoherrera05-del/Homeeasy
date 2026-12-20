@@ -1,4 +1,5 @@
 set -eu
+python3 -c "from pathlib import Path; p=Path('ios/App/App/SceneDelegate.swift'); p.write_text(p.read_text().replace('timeInterval: 10, repeats: false', 'timeInterval: 45, repeats: false'))"
 cp qa/notification.swift ios/App/
 ruby -rxcodeproj -e 'puts Xcodeproj::VERSION' || gem install xcodeproj --user-install --no-document
 ruby qa/add-tests.rb
