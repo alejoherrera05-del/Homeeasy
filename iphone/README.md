@@ -4,7 +4,7 @@ Base Homeeasy 377b6f1. Copia la carpeta iphone y el flujo .github/workflows/homm
 
 ## Compilar
 
-Con Node 24, desde iphone, ejecuta `npm ci`, `npm run build` y `npm test`. El resultado se sincroniza con ios/App/App.xcodeproj. En GitHub Actions, Hommy iOS genera una compilación de simulador manualmente desde una rama que incluya el flujo. Para habilitar el botón manual, GitHub requiere que el flujo exista en la rama predeterminada. El ZIP de simulador no se instala en iPhone.
+Con Node 24 ejecuta `npm ci`, `npm run build` y `node tests.mjs` desde iphone. En macOS con Xcode, `bash ipa.sh` genera build/Hommy.ipa sin firma para AltStore Classic. GitHub Actions realiza estos pasos al subir cambios a ios/hommy-altstore.
 
 Para TestFlight, registra el identificador provisional co.com.homeeasy.hommy o sustitúyelo en capacitor.config.json y el proyecto Xcode. Configura el equipo de Apple Developer y la firma de distribución en un servicio de macOS, crea la ficha en App Store Connect y distribuye un archivo firmado del esquema App. No guardes claves de firma en Git.
 

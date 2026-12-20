@@ -1,12 +1,18 @@
-name: Hommy iOS
-on: workflow_dispatch
+name: Hommy IPA
+on:
+  push:
+    branches: ['ios/hommy-altstore']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  simulator:
+  iphone:
     runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -14,10 +20,11 @@ jobs:
         run: |
           npm ci
           npm run build
-          npm test
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-          ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app Hommy-simulador.zip
+          node tests.mjs
+          bash ipa.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Hommy-simulador
-          path: iphone/Hommy-simulador.zip
+          name: Hommy-iPhone
+          path: iphone/build/Hommy.ipa
+          if-no-files-found: error
+          retention-days: 3
