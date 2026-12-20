@@ -30,6 +30,7 @@ for(const name of readdirSync('..')){
     if(!html.includes(anchor)) throw Error('Revisar el panel de seguridad')
     html=html.replace(anchor,anchor+readFileSync('settings.html','utf8'))
   }
-  writeFileSync('www/'+name,html.replace(/<head[^>]*>/i,'$&<script src="iphone.js"></script>'))
+  writeFileSync('www/'+name,html.replace(/<head[^>]*>/i,'$&<script src="avisos.js"></script><script src="iphone.js"></script>'))
 }
 cpSync('iphone.js','www/iphone.js')
+cpSync('avisos.js','www/avisos.js')
