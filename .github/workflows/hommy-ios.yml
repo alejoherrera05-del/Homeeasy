@@ -1,0 +1,23 @@
+name: Hommy iOS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: iphone
+        run: |
+          npm ci
+          npm run build
+          npm test
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app Hommy-simulador.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hommy-simulador
+          path: iphone/Hommy-simulador.zip
