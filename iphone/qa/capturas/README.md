@@ -10,9 +10,9 @@ Capturas de [la ejecución en el simulador de Apple](https://github.com/alejoher
 
 El bloqueo se activó para la prueba al arrancar. iOS pidió el código del dispositivo. La captura comprueba que se presentó la autenticación del sistema. El reconocimiento del rostro sigue pendiente en el iPhone real. La prueba de permisos invocó la función de notificación local desde una compilación de simulador sin iniciar sesión.
 
-## Notificación recibida
+## Notificación recibida con el icono de Hommy
 
-[La prueba con XCTest en iPhone 16e](https://github.com/alejoherrera05-del/Homeeasy/actions/runs/50585730741) aceptó el permiso, salió a la pantalla de inicio y verificó que apareciera el mensaje de Hommy. Es un aviso local de prueba, programado para 10 segundos después del permiso. No se usó una cuenta ni se envió una notificación remota.
+[La prueba con XCTest en iPhone 16e](https://github.com/alejoherrera05-del/Homeeasy/actions/runs/50644852387) aceptó el permiso, salió a la pantalla de inicio y verificó que apareciera el mensaje de Hommy. Es un aviso local de prueba, programado para 10 segundos después del permiso. No se usó una cuenta ni se envió una notificación remota.
 
 [<img src="aviso.png" width="310" alt="Aviso de Hommy en la pantalla de inicio del simulador">](aviso.png)
 
