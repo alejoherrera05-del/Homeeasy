@@ -12,7 +12,7 @@ El bloqueo se activó para la prueba al arrancar. iOS pidió el código del disp
 
 ## Notificación recibida con el icono de Hommy
 
-[La prueba con XCTest en iPhone 16e](https://github.com/alejoherrera05-del/Homeeasy/actions/runs/50644852387) aceptó el permiso, salió a la pantalla de inicio y verificó que apareciera el mensaje de Hommy. Es un aviso local de prueba, programado para 10 segundos después del permiso. No se usó una cuenta ni se envió una notificación remota.
+[La prueba con XCTest en iPhone 16e](https://github.com/alejoherrera05-del/Homeeasy/actions/runs/50649589064) aceptó el permiso, salió a la pantalla de inicio y verificó que apareciera el mensaje de Hommy. Es un aviso local de prueba, programado para 45 segundos en el simulador para permitir la transición a Inicio. La versión distribuida conserva los 10 segundos. No se usó una cuenta ni se envió una notificación remota.
 
 [<img src="aviso.png" width="310" alt="Aviso de Hommy en la pantalla de inicio del simulador">](aviso.png)
 
