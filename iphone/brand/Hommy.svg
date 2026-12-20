@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Hommy · HomeEasy</title>
+  <!-- HomeEasy-Web/src/styles/base.css: rose, surface -->
+  <rect width="1024" height="1024" fill="#B2566C"/>
+  <g fill="none" stroke="#FBFBFC" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="54" d="M248 764V533Q248 514 262 500L512 250 762 500Q776 514 776 533V764"/>
+    <path stroke-width="48" d="M421 532V576M603 532V576"/>
+    <path stroke-width="44" d="M416 678C467 733 557 733 608 678"/>
+  </g>
+</svg>
