@@ -5,6 +5,8 @@ tests = project.new_target(:ui_test_bundle, 'HommyUITests', :ios, '15.0')
 tests.add_dependency(app)
 tests.add_file_references([project.main_group.new_file('notification.swift')])
 tests.build_configurations.each do |c|
+  c.build_settings["PRODUCT_NAME"] = "HommyUITests"
+  c.build_settings["PRODUCT_MODULE_NAME"] = "HommyUITests"
   c.build_settings['TEST_TARGET_NAME'] = 'App'
   c.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'co.com.homeeasy.hommy.tests'
   c.build_settings['GENERATE_INFOPLIST_FILE'] = 'YES'
