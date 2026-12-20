@@ -26,6 +26,10 @@ app=build/Build/Products/Debug-iphonesimulator/App.app
 bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
 xcrun simctl install "$device" "$app"
 mkdir -p build/capturas
+xcrun simctl launch "$device" "$bundle" -hommy.lock YES
+sleep 12
+xcrun simctl io "$device" screenshot "build/capturas/bloqueo.png"
+xcrun simctl terminate "$device" "$bundle" || true
 pid=$(xcrun simctl launch "$device" "$bundle" | awk '{print $NF}')
 capture() {
   sleep "$1"
@@ -33,7 +37,4 @@ capture() {
 }
 capture 19 acceso
 kill -0 "$pid"
-capture 24 permiso
-xcrun simctl terminate "$device" "$bundle" || true
-xcrun simctl launch "$device" "$bundle" -hommy.lock YES
-capture 12 bloqueo
+capture 28 permiso
