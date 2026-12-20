@@ -21,3 +21,9 @@ test('solo la copia iOS tiene los controles y enlaces de agenda',()=>{
   assert.doesNotMatch(read('../configuracion.html'),/iphone-lock/)
   assert.match(read('www/index.html'),/src="iphone.js"/)
 })
+test('el formulario de iOS espera un toque antes de mostrar el teclado',()=>{
+  const login=readFileSync('www/login.html','utf8')
+  const init=login.split('async function initializeLogin()')[1].split('async function handleLogin')[0]
+  assert.doesNotMatch(init,/\.focus\(/)
+  assert.match(init,/restoreSession/)
+})
