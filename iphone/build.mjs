@@ -7,6 +7,10 @@ for(const name of readdirSync('..')){
   if (/\.(js|css|png|jpe?g|webmanifest)$/i.test(name)) cpSync('../'+name,'www/'+name)
   if (!name.endsWith('.html')) continue
   let html=readFileSync('../'+name,'utf8')
+  if (name==='login.html'){
+    // Deja que el usuario decida cuándo abrir el teclado del iPhone.
+    html=html.replace('setTimeout(()=>passwordInput.focus(),120)','')
+  }
   if (name==='calendario.html'){
     const saves=/localStorage\.setItem\(["']CACHE_EVENTOS["'], JSON\.stringify\(eventosGlobales\)\);/g
     if (html.match(saves)?.length !== 6) throw Error('Revisar la integración de agenda')
