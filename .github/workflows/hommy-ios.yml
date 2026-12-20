@@ -26,19 +26,19 @@ jobs:
           cat simulator-captures.js >> www/iphone.js
           npx cap copy ios
           node tests.mjs
-      - name: Compilar con Xcode
+      - name: Directorio de trabajo
         working-directory: iphone
-        run: bash simulator.sh build
+        run: mkdir -p build
       - name: Arrancar iPhone
         working-directory: iphone
         timeout-minutes: 10
         run: bash simulator.sh boot
-      - name: Abrir Hommy y tomar capturas
+      - name: Probar permiso y aviso con XCTest
         working-directory: iphone
-        run: bash simulator.sh launch
+        run: bash qa/check.sh
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: Hommy-capturas
-          path: iphone/build/capturas/*.png
-          if-no-files-found: error
+          name: Hommy-avisos
+          path: iphone/build/capturas/
           retention-days: 3
