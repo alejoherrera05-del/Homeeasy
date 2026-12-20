@@ -1,5 +1,13 @@
 # Pruebas de Hommy en iPhone
 
+## Avisos de equipo y visita · compilación 7
+
+[Prueba de XCTest en iPhone 16e con iOS 26.2](https://github.com/alejoherrera05-del/Homeeasy/actions/runs/50658349873). El simulador aceptó el [permiso de iOS](hommy7-permiso.png). Los avisos de equipo llegaron con la app abierta y la visita apareció en Inicio. Los datos de Daniela y de la visita son ejemplos exclusivos del simulador. Para esta prueba se redujo la espera de la visita a 45 segundos. No se registraron operaciones comerciales. Está pendiente la prueba completa entre dos cuentas en dispositivos reales.
+
+| Orden | Abono | Cotización | Visita |
+|---|---|---|---|
+| [![Orden](hommy7-pedido.png)](hommy7-pedido.png) | [![Abono](hommy7-abono.png)](hommy7-abono.png) | [![Cotización](hommy7-cotizacion.png)](hommy7-cotizacion.png) | [![Visita](hommy7-visita.png)](hommy7-visita.png) |
+
 ## Inicio y seguridad
 
 Capturas de [la ejecución en el simulador de Apple](https://github.com/alejoherrera05-del/Homeeasy/actions/runs/50585052496). Toca cada imagen para abrirla. El simulador tiene los diálogos del sistema en inglés.
