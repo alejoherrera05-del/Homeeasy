@@ -14,9 +14,11 @@ for(const name of readdirSync('..')){
     .replace('await auth.signIn(email,password,{remember:rememberInput.checked});', 'const keep=await window.prepareFaceSession();await auth.signIn(email,password,{remember:keep||rememberInput.checked});')
   }
   if(name==='ar-homeeasy-v3.html'){
-    html=html.replace('<div class="controls-body">', `<div class="controls-body">
-      <div class="section"><button type="button" id="iphone-depth" class="ar-button">Medir con LiDAR</button>
-      <p class="product-copy" id="iphone-depth-note" role="status">Medidas aproximadas. Comprueba con cinta antes de fabricar.</p></div>`)
+    html=html.replace(/Cuando el modelo esté listo,[^<]+/,'Ingresa tus medidas y apunta a la ventana. Puedes ajustar la posición arrastrando.')
+      .replace('id="ar-button"', 'id="ar-button" aria-describedby="placement-note"')
+      .replace('Ver en mi espacio','Colocar en mi ventana')
+      .replace('<div class="viewer-footer">','<p id="placement-note" class="viewer-caption" role="status"></p><div class="viewer-footer">')
+      .replace('id="viewer"', 'id="viewer" ar-usdz-max-texture-size="1024"')
   }
   if (name==='calendario.html'){
     const saves=/localStorage\.setItem\(["']CACHE_EVENTOS["'], JSON\.stringify\(eventosGlobales\)\);/g

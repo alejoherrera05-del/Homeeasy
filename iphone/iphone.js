@@ -46,29 +46,41 @@
       const state = await native()?.status()
       if (state?.lock) { face.checked = true; sync() }
     }
-    const measure = document.querySelector('#iphone-depth')
-    if (measure) {
-      const note = document.querySelector('#iphone-depth-note')
-      measure.onclick = async () => {
-        measure.disabled = true
-        const product = document.querySelector('#product').value
+    const place = document.querySelector('#ar-button')
+    if (place && native()?.place) {
+      const note = document.querySelector('#placement-note')
+      place.addEventListener('click', async event => {
+        event.stopImmediatePropagation()
+        const studio = window.__HOMEEASY_STUDIO__
+        if (!studio?.ready || place.disabled) return
+        const state = studio.state
+        const width = state.fabricWidthM ?? state.widthM
+        const height = state.fabricHeightM ?? state.heightM
+        const model = studio.controller.current
+        const viewer = studio.viewer
+        let url
+        place.disabled = true
+        note.textContent = 'Preparando la vista a escala…'
         try {
-          const value = await native().measure()
-          if (value.cancelled) return
-          const inputs = ['width','height'].map(k=>document.getElementById(product+'-'+k))
-          const sizes = [value.width,value.height].map(n=>Number(n.toFixed(2)))
-          const label = sizes.join(' × ')+' m'
-          if (product !== document.querySelector('#product').value) return
-          if (sizes.some((v,i)=>!Number.isFinite(v)||v<+inputs[i].min||v>+inputs[i].max)) {
-            note.textContent = label+' fuera del rango de este producto. Se conservaron las medidas anteriores.'
-            return
-          }
-          inputs.forEach((el,i)=>{el.value=sizes[i].toFixed(2)})
-          inputs[1].dispatchEvent(new Event('input',{bubbles:true}))
-          note.textContent = label+' aproximados. Confirma con cinta antes de cotizar o fabricar.'
+          url = await viewer.prepareUSDZ()
+          if (!url?.startsWith('blob:')) throw Error('No se pudo preparar la tela seleccionada.')
+          const blob = await (await fetch(url)).blob()
+          if (blob.size > 24*1024*1024) throw Error('El modelo es demasiado grande para esta vista.')
+          const base64 = await new Promise((resolve,reject)=>{
+            const reader = new FileReader()
+            reader.onload = ()=>resolve(reader.result.split(',')[1])
+            reader.onerror = ()=>reject(Error('No se pudo leer el modelo.'))
+            reader.readAsDataURL(blob)
+          })
+          if (studio.controller.current !== model) throw Error('La configuración cambió. Vuelve a abrir la vista.')
+          await native().place({width,height,base64})
+          note.textContent = ''
         } catch (error) { note.textContent = error.message }
-        finally { measure.disabled = false }
-      }
+        finally {
+          if (url) URL.revokeObjectURL(url)
+          if (studio.controller.current === model) place.disabled = false
+        }
+      }, true)
     }
     const lock = document.querySelector('#iphone-lock')
     if (!lock) return
