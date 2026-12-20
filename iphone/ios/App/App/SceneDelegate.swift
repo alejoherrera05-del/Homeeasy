@@ -180,24 +180,26 @@ public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
         AVCaptureDevice.requestAccess(for: .video) { allowed in
             guard allowed else { call.reject("Permite Cámara en Ajustes para usar AR."); return }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".usdz")
-            defer { try? FileManager.default.removeItem(at: url) }
+            let cleanup = { try? FileManager.default.removeItem(at: url) }
             do {
                 try data.write(to: url)
                 let scene = try SCNScene(url: url, options: nil)
                 let model = scene.rootNode.clone()
                 DispatchQueue.main.async {
                     guard let host = self.bridge?.viewController, host.presentedViewController == nil else {
+                        _ = cleanup()
                         call.reject("Cierra la ventana actual y vuelve a intentar."); return
                     }
                     let scanner = WindowPreview()
                     guard scanner.configure(model, Float(w), Float(h)) else {
+                        _ = cleanup()
                         call.reject("No se pudo determinar el tamaño del modelo."); return
                     }
                     scanner.modalPresentationStyle = .fullScreen
-                    scanner.onFinish = { call.resolve() }
+                    scanner.onFinish = { _ = cleanup(); call.resolve() }
                     host.present(scanner, animated: true)
                 }
-            } catch { call.reject("No se pudo cargar la tela en AR.") }
+            } catch { _ = cleanup(); call.reject("No se pudo cargar la tela en AR.") }
         }
     }
 
@@ -315,7 +317,8 @@ private final class WindowPreview: UIViewController {
         var candidate: SIMD3<Float>?
         var normal = SIMD3<Float>.zero
         let center = SIMD2<Float>(Float(viewAR.bounds.midX), Float(viewAR.bounds.midY))
-        for plane in frame.anchors.compactMap({ $0 as? ARPlaneAnchor }) where plane.alignment == .vertical && plane.classification == .window {
+        for plane in frame.anchors.compactMap({ $0 as? ARPlaneAnchor }) where plane.alignment == .vertical {
+            guard case .window = plane.classification else { continue }
             let point = plane.transform * SIMD4<Float>(plane.center, 1)
             let projected = viewAR.projectPoint(SCNVector3(point.x, point.y, point.z))
             let delta = simd_distance(center, SIMD2<Float>(projected.x, projected.y))
