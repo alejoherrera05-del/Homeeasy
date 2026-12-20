@@ -78,11 +78,14 @@
       appSessionToken:auth.getAppSessionToken()},{timeoutMs:30000})
     if (!current(v) || !canReadTeam()) return
     if (data?.status!=='ok' || !Array.isArray(data.actividad)) throw Error('Actividad no disponible.')
-    const saved=JSON.parse(localStorage.getItem(key(owner)) || 'null')
+    let saved
+    try { saved=JSON.parse(localStorage.getItem(key(owner))) } catch { saved=null }
+    if (!Number.isFinite(saved?.stamp) || !Array.isArray(saved?.ids)) saved=null
     const {cursor,messages}=changes(data.actividad,profile(),can,saved)
     if (messages.length) {
-      const extra=messages.length-1
-      const body=messages[messages.length-1]+(extra ? ' Y '+extra+(extra===1?' movimiento más.':' movimientos más.') : '')
+      const visible=messages.slice(-2).reverse()
+      const extra=messages.length-visible.length
+      const body=visible.join(" ")+(extra ? ' Y '+extra+(extra===1?' movimiento más.':' movimientos más.') : '')
       await plugin().team({owner,body})
     }
     if (current(v)) localStorage.setItem(key(owner),JSON.stringify(cursor))
@@ -107,8 +110,9 @@
   async function refresh(force=false) {
     const v=revision
     if (!current(v) || busy || document.hidden || !window.HomeEasyAuth.getAppSessionToken()) return
+    const started=Date.now()
     const last=Number(sessionStorage.getItem(key(owner)))
-    if (!force && last && Date.now()-last<55000) return
+    if (!force && last && started-last<55000) return
     busy=true
     report('Sincronizando avisos…')
     const args=[v,window.HomeEasyAuth,window.HomeEasyCore]
@@ -117,7 +121,8 @@
     busy=false
     if (!current(v)) return
     const failed=results.flatMap((r,i)=>r.status==='rejected'?[i?'agenda':'actividad']:[])
-    if (!failed.length) sessionStorage.setItem(key(owner),String(Date.now()))
+    if (!canReadTeam() && !can('agenda.read')) { report('Tu rol no tiene acceso a estos avisos.'); return }
+    if (!failed.length) sessionStorage.setItem(key(owner),String(started))
     report(failed.length ? 'No se actualizó '+failed.join(' ni ')+'. Se reintentará automáticamente.' :
       [canReadTeam()?'Actividad del equipo':'',can('agenda.read')?'Agenda':''].filter(Boolean).join(' · ')+' al día.')
   }
@@ -139,6 +144,8 @@
     const state=await plugin().bindAlerts({owner})
     if (revision!==v) return
     enabled=state.alerts
+    const button=document.getElementById('iphone-alert')
+    if (button) button.textContent=enabled?'Desactivar':'Activar'
     if (enabled) await refresh()
     else stop()
   }
