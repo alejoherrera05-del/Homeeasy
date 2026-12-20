@@ -20,16 +20,23 @@ final class NotificationTests: XCTestCase {
         }
         shot("permiso")
         allow.tap()
-        sleep(2)
+        for (name, term) in [("pedido", "orden de pedido"), ("abono", "registró un abono"), ("cotizacion", "creó una cotización")] {
+            let banner = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", term)).firstMatch
+            let visible = banner.waitForExistence(timeout: 19)
+            if visible { Thread.sleep(forTimeInterval: 0.7) }
+            shot(name)
+            XCTAssertTrue(visible, "No apareció el aviso de " + name)
+        }
+        sleep(3)
         XCUIDevice.shared.press(.home)
         if !app.wait(for: .runningBackground, timeout: 2), app.state == .runningForeground {
             XCUIDevice.shared.press(.home)
         }
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 12) || app.state == .runningBackgroundSuspended)
-        let body = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Aviso de prueba")).firstMatch
+        let body = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Visita técnica")).firstMatch
         let shown = body.waitForExistence(timeout: 65)
         if shown { Thread.sleep(forTimeInterval: 1.1) }
-        shot("aviso")
+        shot("visita")
         XCTAssertTrue(shown)
     }
 }
