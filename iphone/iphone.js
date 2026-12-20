@@ -21,6 +21,13 @@
   }
   if (typeof window === 'undefined') { module.exports = upcoming; return }
   const native = () => window.Capacitor?.Plugins?.Hommy
+  window.prepareFaceSession = async () => {
+    if (!document.querySelector('#iphone-face')?.checked) return false
+    const plugin = native()
+    if (!plugin) throw Error('Face ID solo está disponible en la app de iPhone.')
+    if (!(await plugin.status()).lock) await plugin.lock({enabled:true})
+    return true
+  }
   window.actualizarAvisos = events => {
     native()?.schedule({times:upcoming(events)}).catch(console.warn)
   }
@@ -28,10 +35,54 @@
     if (!detail.user) native()?.alerts({enabled:false}).catch(console.warn)
   })
   document.addEventListener('DOMContentLoaded', async ()=>{
+    const face = document.querySelector('#iphone-face')
+    if (face) {
+      const remember = document.querySelector('#rememberInput')
+      const sync = () => {
+        remember.closest('.options').querySelector('label').style.display = face.checked ? 'none' : ''
+        if (face.checked) remember.checked = false
+      }
+      face.onchange = sync
+      const state = await native()?.status()
+      if (state?.lock) { face.checked = true; sync() }
+    }
+    const measure = document.querySelector('#iphone-depth')
+    if (measure) {
+      const note = document.querySelector('#iphone-depth-note')
+      measure.onclick = async () => {
+        measure.disabled = true
+        const product = document.querySelector('#product').value
+        try {
+          const value = await native().measure()
+          if (value.cancelled) return
+          const inputs = ['width','height'].map(k=>document.getElementById(product+'-'+k))
+          const sizes = [value.width,value.height].map(n=>Number(n.toFixed(2)))
+          const label = sizes.join(' × ')+' m'
+          if (product !== document.querySelector('#product').value) return
+          if (sizes.some((v,i)=>!Number.isFinite(v)||v<+inputs[i].min||v>+inputs[i].max)) {
+            note.textContent = label+' fuera del rango de este producto. Se conservaron las medidas anteriores.'
+            return
+          }
+          inputs.forEach((el,i)=>{el.value=sizes[i].toFixed(2)})
+          inputs[1].dispatchEvent(new Event('input',{bubbles:true}))
+          note.textContent = label+' aproximados. Confirma con cinta antes de cotizar o fabricar.'
+        } catch (error) { note.textContent = error.message }
+        finally { measure.disabled = false }
+      }
+    }
     const lock = document.querySelector('#iphone-lock')
     if (!lock) return
     const alert = document.querySelector('#iphone-alert')
     const result = document.querySelector('#iphone-result')
+    const demo = document.querySelector('#iphone-test')
+    demo.onclick = async () => {
+      demo.disabled = true
+      try {
+        await native().testAlert()
+        result.textContent = 'Ve a la pantalla de inicio del iPhone. El aviso llegará en 10 segundos.'
+      } catch (error) { result.textContent = error.message }
+      finally { demo.disabled = false }
+    }
     async function update(action) {
       lock.disabled = alert.disabled = true
       result.textContent = ''

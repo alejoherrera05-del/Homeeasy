@@ -27,3 +27,10 @@ test('el formulario de iOS espera un toque antes de mostrar el teclado',()=>{
   assert.doesNotMatch(init,/\.focus\(/)
   assert.match(init,/restoreSession/)
 })
+test('la copia para iPhone enlaza acceso, notificación de prueba y medidor',()=>{
+  const login=readFileSync('www/login.html','utf8')
+  assert.match(login,/id="iphone-face"/)
+  assert.match(login,/await window.prepareFaceSession\(\)/)
+  assert.match(readFileSync('www/configuracion.html','utf8'),/id="iphone-test"/)
+  assert.match(readFileSync('www/ar-homeeasy-v3.html','utf8'),/id="iphone-depth"/)
+})

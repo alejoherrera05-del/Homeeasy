@@ -10,6 +10,13 @@ for(const name of readdirSync('..')){
   if (name==='login.html'){
     // Deja que el usuario decida cuándo abrir el teclado del iPhone.
     html=html.replace('setTimeout(()=>passwordInput.focus(),120)','')
+    .replace('<div class="options">', `<label class="remember" style="display:flex;gap:8px;margin:12px 0"><input type="checkbox" id="iphone-face">Mantener mi sesión con Face ID</label><div class="options">`)
+    .replace('await auth.signIn(email,password,{remember:rememberInput.checked});', 'const keep=await window.prepareFaceSession();await auth.signIn(email,password,{remember:keep||rememberInput.checked});')
+  }
+  if(name==='ar-homeeasy-v3.html'){
+    html=html.replace('<div class="controls-body">', `<div class="controls-body">
+      <div class="section"><button type="button" id="iphone-depth" class="ar-button">Medir con LiDAR</button>
+      <p class="product-copy" id="iphone-depth-note" role="status">Medidas aproximadas. Comprueba con cinta antes de fabricar.</p></div>`)
   }
   if (name==='calendario.html'){
     const saves=/localStorage\.setItem\(["']CACHE_EVENTOS["'], JSON\.stringify\(eventosGlobales\)\);/g
