@@ -71,3 +71,106 @@ test('visita y recordatorio, con cambios, cancelaciones y hora local',()=>{
   assert.deepEqual(reminders([{...visit,estado:'COMPLETADO'},{...payment,estado:'CANCELADO'}],at(13,0)),[])
   assert.equal(reminders([{...visit,hora:'17:20'}],at(13,0))[0].at,at(17,5))
 })
+
+import {runInNewContext} from 'node:vm'
+const flush = ()=>new Promise(resolve=>setImmediate(resolve))
+function connection() {
+  const events={}, pending=[], delivered=[], requests=[], allowed=new Set(['agenda.read','auditoria.read','pedidos.read'])
+  const storage=()=>{
+    const m=new Map()
+    return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}
+  }
+  const localStorage=storage()
+  const state={user:account,enabled:false,rows:[audit(1)],events:[],allowed}
+  const plugin={
+    async bindAlerts({owner}){if(state.owner!==owner)state.enabled=false;return {alerts:state.enabled}},
+    async alerts({enabled,owner}){state.enabled=enabled;state.owner=owner;if(!enabled)pending.length=0;return {alerts:enabled}},
+    async schedule({items,owner}){assert.equal(owner,state.owner);pending.splice(0,pending.length,...items)},
+    async team({owner,body}){assert.equal(owner,state.owner);delivered.push(body)}
+  }
+  const addEventListener=(name,callback)=>{events[name]=callback}
+  const window={addEventListener,Capacitor:{Plugins:{Hommy:plugin}},
+    HomeEasyAuth:{hasPermission:k=>allowed.has(k),getCurrentProfile:()=>state.user,getAppSessionToken:()=>'session'},
+    HomeEasyCore:{
+      getDeviceInfo:()=>({id:'ios'}),
+      async post(args){requests.push(args);return {status:'ok',actividad:await state.rows}},
+      async get(args){requests.push(args);return {eventos:await state.events}}
+    }}
+  const document={hidden:false,addEventListener,getElementById:()=>null}
+  runInNewContext(readFileSync('avisos.js','utf8'),{window,document,localStorage,sessionStorage:storage(),
+    setInterval:fn=>{events.timer=fn}})
+  const emit=async (name,x)=>{events[name](x);await flush()}
+  return {state,window,emit,requests,delivered,pending,document,localStorage}
+}
+const nextVisit={...event('10:00 AM'),categoria:'Visitas técnicas',fecha:'2090-08-16'}
+test('sesión → permiso → sincronización al reabrir, sin repetir, y cierre de sesión',async()=>{
+  const c=connection()
+  await c.emit('homeeasy:index-auth-ready')
+  assert.equal(c.requests.length,0)
+  c.state.events=[nextVisit]
+  await c.window.HommyNotices.setAlerts(true)
+  assert.deepEqual(c.requests.map(r=>r.tipo),['GET_AUDITORIA','EVENTOS_TODOS'])
+  assert.ok(c.requests.every(r=>r.appSessionToken==='session'))
+  assert.equal(c.pending.length,1)
+  assert.equal(c.delivered.length,0)
+  c.document.hidden=true
+  c.state.rows=[audit(2),audit(1)]
+  await c.emit('visibilitychange')
+  assert.equal(c.requests.length,2)
+  c.document.hidden=false
+  await c.emit('visibilitychange')
+  await c.emit('visibilitychange')
+  assert.deepEqual(c.delivered,['Daniela creó una orden de pedido.'])
+  await c.emit('homeeasy:auth-change',{detail:{user:null}})
+  assert.equal(c.state.enabled,false)
+  assert.equal(c.pending.length,0)
+  assert.equal(c.localStorage.getItem('hommy.avisos.v1.u1'),null)
+})
+test('sin auditoría no se pide el historial y una respuesta tardía no restaura una cita borrada',async()=>{
+  const c=connection()
+  c.state.allowed.delete('auditoria.read')
+  await c.emit('homeeasy:page-auth-ready')
+  await c.window.HommyNotices.setAlerts(true)
+  assert.deepEqual(c.requests.map(r=>r.tipo),['EVENTOS_TODOS'])
+  let finish
+  c.state.events=new Promise(resolve=>{finish=resolve})
+  await c.emit('visibilitychange')
+  c.window.actualizarAvisos([])
+  finish([nextVisit])
+  await flush()
+  assert.equal(c.pending.length,0)
+})
+test('no se entrega una respuesta del usuario anterior tras cambiar de cuenta',async()=>{
+  const c=connection()
+  await c.emit('homeeasy:page-auth-ready')
+  await c.window.HommyNotices.setAlerts(true)
+  let finish
+  c.state.rows=new Promise(resolve=>{finish=resolve})
+  await c.emit('visibilitychange')
+  c.state.user={uid:'u2',nombre:'Luis'}
+  await c.emit('homeeasy:auth-change',{detail:{user:c.state.user}})
+  finish([audit(3)])
+  await flush()
+  assert.equal(c.state.enabled,false)
+  assert.deepEqual(c.delivered,[])
+})
+test('si falla la red, mantiene visitas y al volver recibe el lote pendiente una sola vez',async()=>{
+  const c=connection()
+  c.state.events=[nextVisit]
+  c.state.allowed.add('abonos.read')
+  await c.emit('homeeasy:index-auth-ready')
+  await c.window.HommyNotices.setAlerts(true)
+  c.state.rows=null
+  c.state.events=null
+  await c.emit('visibilitychange')
+  assert.equal(c.pending.length,1)
+  assert.deepEqual(c.delivered,[])
+  c.state.rows=[audit(3,{modulo:'Abonos',accion:'REGISTRAR'}),audit(2)]
+  c.state.events=[]
+  await c.emit('visibilitychange')
+  await c.emit('visibilitychange')
+  assert.equal(c.pending.length,0)
+  assert.deepEqual(c.delivered,['Daniela registró un abono. Daniela creó una orden de pedido.'])
+  await c.window.HommyNotices.setAlerts(false)
+  assert.equal(c.state.enabled,false)
+})

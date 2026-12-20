@@ -76,7 +76,7 @@
         for (const [button,key] of [[lock,'lock'],[alert,'alerts']]) {
           button.textContent = state[key] ? 'Desactivar' : 'Activar'
           button.onclick = () => update(async ()=>{
-            return key==='alerts' ? window.HommyNotices.setAlerts(!state.alerts) : native().lock({enabled:!state.lock})
+            return key==='alerts' ? window.HommyNotices.setAlerts(!(await native().status()).alerts) : native().lock({enabled:!state.lock})
           })
         }
       } catch(e) { result.textContent = e.message }
