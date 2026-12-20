@@ -1,7 +1,7 @@
-name: Hommy IPA
+name: Hommy simulador
 on:
   push:
-    branches: ['ios/hommy-altstore']
+    branches: ['ios/hommy-simulador']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,10 +21,10 @@ jobs:
           npm ci
           npm run build
           node tests.mjs
-          bash ipa.sh
+          bash simulator.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Hommy-iPhone
-          path: iphone/build/Hommy.ipa
+          name: Hommy-capturas
+          path: iphone/build/capturas/*.png
           if-no-files-found: error
           retention-days: 3
