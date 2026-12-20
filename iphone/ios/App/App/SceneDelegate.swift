@@ -103,7 +103,7 @@ final class HommyController: CAPBridgeViewController {
 public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "HommyPlugin"
     public let jsName = "Hommy"
-    public let pluginMethods: [CAPPluginMethod] = ["status", "lock", "alerts", "schedule", "testAlert", "place"].map {
+    public let pluginMethods: [CAPPluginMethod] = ["status", "lock", "alerts", "bindAlerts", "team", "schedule", "testAlert", "place"].map {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private let prefs = UserDefaults.standard
@@ -128,26 +128,68 @@ public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    private func clearAlerts() {
+        generation += 1
+        prefs.set(false, forKey: "hommy.alerts")
+        prefs.removeObject(forKey: "hommy.owner")
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
+    private func ownsAlerts(_ call: CAPPluginCall) -> Bool {
+        guard let owner = call.getString("owner"), !owner.isEmpty else { return false }
+        return prefs.bool(forKey: "hommy.alerts") && prefs.string(forKey: "hommy.owner") == owner
+    }
+
+    @objc func bindAlerts(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if self.prefs.bool(forKey: "hommy.alerts") && !self.ownsAlerts(call) { self.clearAlerts() }
+            self.status(call)
+        }
+    }
+
     @objc func alerts(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            self.generation += 1
-            let request = self.generation
             guard call.getBool("enabled") == true else {
-                self.prefs.set(false, forKey: "hommy.alerts")
-                self.center.removePendingNotificationRequests(withIdentifiers: self.ids + ["hommy.test"])
-                self.center.removeDeliveredNotifications(withIdentifiers: self.ids + ["hommy.test"])
+                self.clearAlerts()
                 self.status(call)
                 return
             }
+            guard let owner = call.getString("owner"), !owner.isEmpty else {
+                call.reject("Falta la sesión de Hommy.")
+                return
+            }
+            self.generation += 1
+            let request = self.generation
             self.center.requestAuthorization(options: [.alert, .sound]) { allowed, _ in
                 DispatchQueue.main.async {
                     guard self.generation == request, allowed else {
                         call.reject("Revisa los permisos en Ajustes → Notificaciones → Hommy.")
                         return
                     }
+                    self.prefs.set(owner, forKey: "hommy.owner")
                     self.prefs.set(true, forKey: "hommy.alerts")
                     self.status(call)
                 }
+            }
+        }
+    }
+
+    @objc func team(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.ownsAlerts(call), let body = call.getString("body"), !body.isEmpty else {
+                call.reject("Avisos desactivados.")
+                return
+            }
+            let message = UNMutableNotificationContent()
+            message.title = "Hommy"
+            message.body = String(body.prefix(160))
+            message.sound = .default
+            message.threadIdentifier = "hommy.equipo"
+            let request = UNNotificationRequest(identifier: "hommy.equipo." + UUID().uuidString,
+                                                content: message, trigger: nil)
+            self.center.add(request) { error in
+                if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
             }
         }
     }
@@ -204,23 +246,44 @@ public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func schedule(_ call: CAPPluginCall) {
-        let times = call.getArray("times") as? [NSNumber] ?? []
+        guard let items = call.getArray("items", JSObject.self) else {
+            call.reject("Agenda no válida.")
+            return
+        }
         DispatchQueue.main.async {
-            guard self.prefs.bool(forKey: "hommy.alerts") else { call.resolve(); return }
-            self.center.removePendingNotificationRequests(withIdentifiers: self.ids)
-            for (id, time) in zip(self.ids, times) {
+            guard self.ownsAlerts(call) else { call.reject("Avisos desactivados."); return }
+            var requests: [UNNotificationRequest] = []
+            for item in items.prefix(self.ids.count) {
+                guard let time = item["at"] as? NSNumber, let body = item["body"] as? String else {
+                    call.reject("Recordatorio no válido.")
+                    return
+                }
                 let delay = time.doubleValue / 1000 - Date().timeIntervalSince1970
                 guard delay > 0 else { continue }
                 let message = UNMutableNotificationContent()
                 message.title = "Hommy"
-                message.body = "Tienes un evento de agenda en 15 minutos."
+                message.body = String(body.prefix(100))
                 message.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
-                self.center.add(UNNotificationRequest(identifier: id, content: message, trigger: trigger)) { error in
-                    if let error = error { NSLog("Hommy: %@", error.localizedDescription) }
+                requests.append(UNNotificationRequest(identifier: self.ids[requests.count], content: message, trigger: trigger))
+            }
+            // Replace matching slots in place, keeping the team alerts and the test separate.
+            self.center.removePendingNotificationRequests(withIdentifiers: Array(self.ids.dropFirst(requests.count)))
+            let done = DispatchGroup()
+            var failed = false
+            for request in requests {
+                done.enter()
+                self.center.add(request) { error in
+                    DispatchQueue.main.async {
+                        if error != nil { failed = true }
+                        done.leave()
+                    }
                 }
             }
-            call.resolve()
+            done.notify(queue: .main) {
+                if failed { call.reject("No se pudieron programar todos los recordatorios.") }
+                else { call.resolve(["scheduled": requests.count]) }
+            }
         }
     }
 }
