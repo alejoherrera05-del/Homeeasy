@@ -253,7 +253,7 @@ private final class WindowPreview: UIViewController {
         viewAR.autoenablesDefaultLighting = true
         viewAR.scene.rootNode.addChildNode(content)
         view.addSubview(viewAR)
-        viewAR.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(move(_:))))
+        viewAR.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragCurtain(_:))))
         hint.numberOfLines = 0
         hint.textAlignment = .center
         hint.textColor = .white
@@ -352,7 +352,7 @@ private final class WindowPreview: UIViewController {
         position(SIMD3<Float>(p.x,p.y,p.z), SIMD3<Float>(n.x,0,n.z))
     }
 
-    @objc private func move(_ gesture: UIPanGestureRecognizer) {
+    @objc private func dragCurtain(_ gesture: UIPanGestureRecognizer) {
         guard placed else { return }
         let touch = gesture.location(in: viewAR)
         defer { lastTouch = touch }
