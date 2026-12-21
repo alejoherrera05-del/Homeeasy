@@ -45,29 +45,55 @@ for(const name of readdirSync('..')){
     html=html.slice(0,first)+'window.numeroHommy(URL_G,"'+key+'","'+field+'");'+html.slice(last)
     html=html.replace(head,head+'\n        if (!window.verificarNumeroHommy("'+field+'")) return;')
   }
-  if(name==='index.html')html=html.replace('<div class="nav-groups">',`
-    <section class="local-tile">
-      <a href="local.html"><b>En este iPhone</b><span id="local-sync">Clientes y recibos sin conexión</span></a>
-      <button type="button" id="local-refresh" aria-label="Actualizar copia del iPhone">↻</button>
-    </section><div class="nav-groups">`)
-  if(name==='login.html')html=html.replace('</form>','</form><a href="local.html" id="local-login" hidden>Abrir mi copia sin conexión</a>')
+  if(['index.html','clientes.html','abono.html'].includes(name)){
+    html=html.replace(/<link [^>]*rel="preconnect"[^>]*>/g,'')
+      .replaceAll('https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/','ui/bootstrap/dist/')
+      .replaceAll('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css','ui/icons/css/all.min.css')
+      .replaceAll('https://cdn.jsdelivr.net/npm/sweetalert2@11','ui/sweetalert2.all.min.js')
+      .replaceAll('https://fonts.googleapis.com/icon?family=Material+Icons+Round','ui/round.css')
+      .replace(/https:\/\/fonts.googleapis.com\/css2\?family=Montserrat[^"]+/g,'ui/text.css')
+  }
+  const patch=(before,after)=>{
+    if(!html.includes(before))throw Error('Revisar '+name+': '+before)
+    html=html.replace(before,after)
+  }
+  if(name==='clientes.html'){
+    patch('fetch(`${URL_G}?listaClientes=1`)','window.hommyClients(URL_G)')
+    patch('fetch(`${URL_G}?tipo=HISTORIAL_CLIENTE&cedula=${cedula}`)','window.hommyClients(URL_G,cedula)')
+    patch('let CLIENTES_CACHE = [];','let CLIENTES_CACHE = []; window.applyHommyClients = list=>{CLIENTES_CACHE=list}')
+    patch('renderLista(data.ordenes,', 'if(!data.guardado)renderLista(data.ordenes,')
+    patch('item.innerHTML = `${antes}<strong style="color:var(--brand-wine);">${match}</strong>${despues} <br><small style="color:#999">${cliente.cedula}</small>`;',`const bold=document.createElement('strong'), sub=document.createElement('small');
+      bold.style.color='var(--brand-wine)';bold.textContent=match;sub.textContent=cliente.cedula;
+      item.append(antes,bold,despues,document.createElement('br'),sub);`)
+    patch('return (nombre.includes(valor) || cedula.includes(valor) || telefono.includes(valor));','return nombre.includes(valor) || cedula.includes(valor) || telefono.includes(valor) || window.hommyOpMatch(cliente.cedula,valor);')
+  }
   if(name==='abono.html'){
-    const patch=(before,after)=>{
-      if(!html.includes(before))throw Error('Revisar recibos sin conexión '+before)
-      html=html.replace(before,after)
-    }
-    patch('<div id="area-pdf">','<div id="review-note" role="status" hidden>Actualizando órdenes para revisar el borrador…</div><div id="area-pdf">')
-    patch('setOrdenesCache(ordenesArr);','setOrdenesCache(ordenesArr); window.localOrders?.(ordenesArr);')
-    patch('ordenActual.totalPagadoPrevio = totalPagado;','ordenActual.totalPagadoPrevio = totalPagado; if(window.localPayment)calcularSaldo();')
-    patch("var requestIdAbono = abonoIntento.requestId;",`await window.localPayment?.('sending',numOP,ced,valAbono,mPago,concepto);
+    patch('<div id="area-pdf">','<aside id="pending-receipts" hidden></aside><div id="area-pdf">')
+    patch('setOrdenesCache(ordenesArr);','setOrdenesCache(ordenesArr); window.localOrders(ordenesArr);')
+    patch("try { localStorage.setItem('CACHE_ORDENES', JSON.stringify(ordenesCacheMem)); } catch (e) {}",'')
+    patch("try { return setOrdenesCache(JSON.parse(localStorage.getItem('CACHE_ORDENES') || '[]')); }", "try { return setOrdenesCache([]); }")
+    patch('window.numeroHommy(URL_G,"nextRecibo","n_recibo_display");','window.receiptNumber(URL_G);')
+    patch('fetch(URL_G + \'?init=LOAD\')', 'if(navigator.onLine)fetch(URL_G + \'?init=LOAD\')')
+    patch('precalentarLibreriasPdf();','if(navigator.onLine)precalentarLibreriasPdf();')
+    patch('window.HomeEasyDocs ? window.HomeEasyDocs.init','navigator.onLine && window.HomeEasyDocs ? window.HomeEasyDocs.init')
+    patch('// CARGAR HISTORIAL REAL DESDE EL SERVIDOR',`
+        if(window.usingStoredOrder(orden)){
+          historialAbonos=[];
+          window.clearStoredHistory();
+          calcularSaldo();
+          return;
+        }`)
+    patch('console.error("Error cargando historial:", err);','window.clearStoredHistory(); console.error("Error cargando historial:", err);')
+    patch('ordenActual.totalPagadoPrevio = totalPagado;','ordenActual.totalPagadoPrevio = totalPagado; calcularSaldo();')
+    patch('if (!window.verificarNumeroHommy("n_recibo_display")) return;',`
+        if(await window.handleSavedReceipt(ordenActual))return;
+        if (!window.verificarNumeroHommy("n_recibo_display")) return;`)
+    patch("var requestIdAbono = abonoIntento.requestId;",`await window.localPayment('sending',numOP,ced,valAbono,mPago,concepto);
             var requestIdAbono = abonoIntento.requestId;`)
     patch("abonoRegistroEstado = 'registrado';",`abonoRegistroEstado = 'registrado';
-                if(window.localPayment)await window.localPayment('done').catch(()=>alert('Pago confirmado. Revisa y elimina el borrador local.'));`)
+                await window.localPayment('done').catch(()=>alert('Pago confirmado. Revisa y elimina el borrador local.'));`)
     patch('if (json.definitive === true) {',`if (json.definitive === true) {
-                    if(window.localPayment)await window.localPayment('reset');`)
-  }
-  if(['abono.html','clientes.html'].includes(name)){
-    html=html.replace('</body>','<a class="local-shortcut" href="local.html" hidden>Sin señal · Abrir copia</a></body>')
+                    await window.localPayment('reset');`)
   }
   const diag=readFileSync('diagnostico.html','utf8')
   if(name==='perfil.html')html=html.replace('<div class="security-strip">',diag+'<div class="security-strip">')
@@ -77,4 +103,15 @@ for(const name of readdirSync('..')){
 }
 cpSync('iphone.js','www/iphone.js')
 cpSync('avisos.js','www/avisos.js')
-for (const file of ['diagnostico.js','iphone.css','local.js','local.html']) cpSync(file,'www/'+file)
+for (const file of ['diagnostico.js','iphone.css','local.js']) cpSync(file,'www/'+file)
+// Resources rendered by the three screens must survive a cold start without a network.
+const ship=(file,dest=file)=>cpSync('node_modules/'+file,'www/ui/'+dest,{recursive:true})
+for(const file of ['dist/css/bootstrap.min.css','dist/js/bootstrap.bundle.min.js','LICENSE'])ship('bootstrap/'+file)
+for(const file of ['css/all.min.css','webfonts','LICENSE.txt'])ship('@fortawesome/fontawesome-free/'+file,'icons/'+file)
+for(const file of ['round.css','material-icons-round.woff2','material-icons-round.woff'])ship('material-icons/iconfont/'+file,file)
+ship('material-icons/LICENSE','material-icons-LICENSE')
+ship('sweetalert2/dist/sweetalert2.all.min.js','sweetalert2.all.min.js')
+ship('sweetalert2/LICENSE','sweetalert2-LICENSE')
+ship('@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2','montserrat.woff2')
+ship('@fontsource-variable/montserrat/LICENSE','montserrat-LICENSE')
+writeFileSync('www/ui/text.css','@font-face{font-family:Montserrat;font-style:normal;font-weight:100 900;font-display:swap;src:url(montserrat.woff2) format("woff2")}')

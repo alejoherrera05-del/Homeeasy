@@ -159,20 +159,12 @@ public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.reject("Conéctate y abre Inicio para actualizar tu copia."); return
                 }
                 if action == "read" {
-                    let auth = LAContext()
-                    auth.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Abre tus datos de Hommy sin conexión") { ok, _ in
-                        DispatchQueue.main.async {
-                            guard ok, self.prefs.string(forKey: active) == uid else {
-                                call.reject("Desbloquea tu iPhone para consultar la copia."); return
-                            }
-                            do {
-                                let text = try String(contentsOf: cache, encoding: .utf8)
-                                let pending = fs.fileExists(atPath: drafts.path) ? try String(contentsOf: drafts, encoding: .utf8) : "[]"
-                                self.unlockedOwner = uid
-                                call.resolve(["payload":text,"drafts":pending])
-                            } catch { call.reject("Actualiza la copia desde Inicio.") }
-                        }
-                    }
+                    // The existing app session and iOS device protection gate access.
+                    // No second prompt when the connection changes.
+                    let text = try String(contentsOf: cache, encoding: .utf8)
+                    let pending = fs.fileExists(atPath: drafts.path) ? try String(contentsOf: drafts, encoding: .utf8) : "[]"
+                    self.unlockedOwner = uid
+                    call.resolve(["payload":text,"drafts":pending])
                     return
                 }
                 if action == "lock" { self.unlockedOwner = nil; call.resolve(); return }

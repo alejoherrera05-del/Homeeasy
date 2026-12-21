@@ -221,7 +221,7 @@ test('documentos con número ausente se bloquean sin inventar el consecutivo y p
  assert.equal(window.verificarNumeroHommy('num'),true)
  for(const page of ['pedido','abono','cotizacion']){
    const html=readFileSync('www/'+page+'.html','utf8')
-   assert.match(html,/window.numeroHommy\(URL_G,/)
+   assert.match(html,page==='abono'?/window.receiptNumber\(URL_G\)/:/window.numeroHommy\(URL_G,/)
    assert.match(html,/if \(!window.verificarNumeroHommy/)
  }
 })
@@ -289,11 +289,15 @@ test('copia · respeta permisos de clientes y pedidos y limita el abono al saldo
  assert.equal(offline.valid(s.bills[0],180000,'TARJETA'),true)
  assert.equal(offline.valid(s.bills[0],1000,'OTRO'),false)
 })
-test('la copia local no usa recursos remotos ni realiza un pago y el recibo conserva los controles de saldo',()=>{
- const page=readFileSync('www/local.html','utf8')
- assert.doesNotMatch(page,/https?:|fetch\(/)
- assert.match(readFileSync('www/index.html','utf8'),/local.html/)
+test('Inicio, Clientes y Abonos usan recursos incluidos y los controles de siempre sin ruta de descarga',()=>{
+ for(const name of ['index','clientes','abono']){
+   const page=readFileSync('www/'+name+'.html','utf8')
+   assert.doesNotMatch(page,/local\.html|id="local-refresh"|<script[^>]*src="https?:|<link[^>]*href="https?:/)
+   assert.match(page,/ui\/bootstrap/)
+   assert.match(page,/src="local.js"/)
+ }
  const form=readFileSync('www/abono.html','utf8')
- for(const hook of ['VERIFICAR_SALDO','obtenerIntentoAbono','localPayment?.(\'sending\'','requestId: requestIdAbono',"localPayment('done')"])assert.ok(form.includes(hook))
+ for(const hook of ['VERIFICAR_SALDO','obtenerIntentoAbono',"localPayment('sending'","requestId: requestIdAbono","localPayment('done')",'handleSavedReceipt(ordenActual)'])assert.ok(form.includes(hook))
  assert.match(readFileSync('ios/App/App/SceneDelegate.swift','utf8'),/completeFileProtection/)
+ assert.doesNotMatch(readFileSync('local.js','utf8'),/location[.](replace|assign)|local-sync|local-refresh/)
 })

@@ -1,7 +1,6 @@
 ;(()=>{
   const day=86400000
   const key='hommy.copia.v1'
-  const dispatchKey='hommy.revisar'
   const text=v=>String(v??'').trim()
   const norm=v=>text(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
   function snapshot(data,clients,orders,now=Date.now()){
@@ -19,7 +18,7 @@
       if(status.startsWith('anulad')||status.startsWith('cancelad'))continue
       const id=text(row[2])
       if(!people.has(id))people.set(id,{id,name:text(row[3])})
-      bills.push({op:text(row[1]),id,balance:Number(row[17])||0})
+      bills.push({op:text(row[1]),id,date:text(row[0]),total:Number(row[6])||0,balance:Number(row[17])||0})
     }
     return {time:now,clients,orders,people:[...people.values()],bills}
   }
@@ -42,196 +41,212 @@
   const money=n=>'$'+n.toLocaleString('es-CO')
   const when=n=>new Date(n).toLocaleString('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
   const meta=()=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
-  const note=t=>{if($('local-sync'))$('local-sync').textContent=t}
-  let pulling=false,revision=0
-  async function forget(){
-    const last=meta()
+  const clientsPage=path==='clientes.html',receiptPage=path==='abono.html',home=path==='index.html'
+  let revision=0,copy=null,drafts=[],loaded=false,serverRows=null,pulling=false,selected=null,endpoint=null,authorized=false
+  let release
+  const initialized=new Promise(r=>{release=r})
+  const currentRights=(uid,r)=>authorized&&uid===current()&&JSON.stringify(r)===JSON.stringify(rights())
+  const validMeta=(m,r)=>m&&m.uid===current()&&auth()?.getCurrentProfile()?.estado!=='DESACTIVADO'&&m.clients===r.clients&&m.orders===r.orders&&m.write===r.write&&Date.now()>=m.time&&Date.now()-m.time<day
+  const usable=()=>copy&&validMeta(meta(),rights())&&copy.time===meta().time&&authorized
+  function clear(){
     revision++
-    localStorage.removeItem(key);sessionStorage.removeItem(dispatchKey)
-    if(last?.uid)await native(last.uid,'forget')
+    copy=null;drafts=[];selected=null;loaded=false
+    const old=meta()
+    localStorage.removeItem(key)
+    if(old?.uid)native(old.uid,'forget').catch(()=>{})
+    $('pending-receipts')?.replaceChildren()
   }
-  const allowed=(s,r)=>s&&s.uid===current()&&s.clients===r.clients&&s.orders===r.orders&&s.write===r.write&&Date.now()-s.time>=0&&Date.now()-s.time<day
+  window.addEventListener('homeeasy:auth-change',({detail})=>{
+    if(!detail?.user||meta()&&detail.user.uid!==meta().uid){authorized=false;clear()}
+  })
+  function customers(){
+    return copy.people.map(c=>({cedula:c.id,nombre:c.name,telefono:c.phone||'',direccion:c.address||''}))
+  }
+  function hydrate(){
+    if(!usable())return
+    if(clientsPage&&copy.clients)window.applyHommyClients?.(customers())
+    if(receiptPage&&copy.orders){
+      if(!serverRows&&window.setOrdenesCache){
+        const names=new Map(copy.people.map(p=>[p.id,p.name]))
+        window.setOrdenesCache(copy.bills.map(o=>({numero:o.op,cedula:o.id,nombre:names.get(o.id),total:o.total,saldo:o.balance,guardado:true})))
+      }
+      render()
+    }
+  }
+  async function read(uid,r){
+    const saved=await native(uid,'read')
+    if(!currentRights(uid,r)||!validMeta(meta(),r))return
+    const data=JSON.parse(saved.payload),pending=JSON.parse(saved.drafts)
+    if(!Array.isArray(pending)||data?.time!==meta().time)return
+    copy=data;drafts=pending;loaded=true
+    hydrate()
+  }
   async function sync(force=false){
-    const uid=current(), r=rights()
-    if(!uid||pulling||!window.HomeEasyCore)return
+    const uid=current(),r=rights(),v=revision
+    if(!authorized||!uid||pulling||!navigator.onLine||!window.HomeEasyCore||(!r.clients&&!r.orders))return
+    if(!force&&validMeta(meta(),r)&&Date.now()-meta().time<300000)return
     pulling=true
     try{
-      let old=meta()
-      if(old&&!allowed(old,r)){await forget();old=null}
-      if(!r.clients&&!r.orders){note('Sin permisos de consulta');return}
-      if(old)note('Actualizado '+when(old.time))
-      if(!navigator.onLine||(!force&&old&&Date.now()-old.time<300000))return
-      note('Actualizando copia…')
-      const v=revision
       const raw=await HomeEasyCore.get({init:'LOAD',t:Date.now(),dispositivoId:HomeEasyCore.getDeviceInfo().id,appSessionToken:auth().getAppSessionToken()},{timeoutMs:45000})
-      if(v!==revision||current()!==uid||JSON.stringify(r)!==JSON.stringify(rights()))return
+      if(v!==revision||!currentRights(uid,r))return
+      if(raw?.requiresLogin||raw?.status==='denied'){clear();return}
       const data=snapshot(raw,r.clients,r.orders)
       await native(uid,'sync',data)
-      if(v!==revision||current()!==uid){await native(uid,'forget');return}
-      const saved={uid,...r,time:data.time}
-      localStorage.setItem(key,JSON.stringify(saved))
-      note('Actualizado '+when(data.time))
-    }catch{note(meta()?'Copia del '+when(meta().time)+' · Sin actualizar':'No se pudo guardar la copia')}
+      if(v!==revision||!currentRights(uid,r)){await native(uid,'forget');return}
+      localStorage.setItem(key,JSON.stringify({uid,...r,time:data.time}))
+      if(!home){
+        if(!loaded)await read(uid,r)
+        else{copy=data;hydrate()}
+      }
+    }catch{window.hommyLog?.('fallo de red')}
     finally{pulling=false}
   }
-  window.addEventListener('homeeasy:auth-change',e=>{
-    if(!e.detail?.user||meta()&&e.detail.user.uid!==meta().uid)forget().catch(()=>{})
-  })
-  function check(uid){
-    if(!uid||uid!==current()||auth().getCurrentProfile()?.estado==='DESACTIVADO'||!allowed(meta(),rights()))throw Error('Para renovar la copia, abre Inicio con conexión y tu misma cuenta. La copia dura 24 horas.')
+  if(!home&&!clientsPage&&!receiptPage)return
+  async function ready(){
+    const uid=current(),r=rights()
+    if(!uid||auth()?.getCurrentProfile()?.estado==='DESACTIVADO')return
+    authorized=true
+    if(meta()&&!validMeta(meta(),r))clear()
+    try{
+      if(!home&&validMeta(meta(),r))await read(uid,r)
+    }catch{window.hommyLog?.('recurso fallido')}
+    finally{release()}
+    sync()
   }
-  async function open(uid){
-    check(uid)
-    const result=await native(uid,'read')
-    check(uid)
-    const data=JSON.parse(result.payload),drafts=JSON.parse(result.drafts)
-    if(!Array.isArray(drafts)||!data?.time||data.time!==meta().time)throw Error('Actualiza tu copia en Inicio.')
-    return {data,drafts}
+  window.addEventListener(home?'homeeasy:index-auth-ready':'homeeasy:page-auth-ready',ready)
+  document.addEventListener('DOMContentLoaded',hydrate)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+  window.addEventListener('online',()=>{sync(true);if(receiptPage)reconnect()})
+  window.addEventListener('offline',()=>{if(receiptPage){serverRows=null;hydrate();updateButton()}})
+  setInterval(()=>{if(!document.hidden)sync()},5*60000)
+  const waitForRead=()=>Promise.race([initialized,new Promise(r=>setTimeout(r,4500))])
+  window.hommyOpMatch=(id,term)=>!!(usable()&&copy.bills.some(o=>o.id===text(id)&&norm(o.op).includes(term)))
+  window.hommyClients=async(url,ced)=>{
+    if(navigator.onLine){
+      try{
+        const response=await fetch(url+(ced?'?tipo=HISTORIAL_CLIENTE&cedula='+encodeURIComponent(ced):'?listaClientes=1'))
+        if(ced)delete document.documentElement.dataset.cachedClient
+        return response
+      }catch(e){if(e?.name==='AbortError')throw e}
+    }
+    await waitForRead()
+    if(!usable()||!copy.clients)throw Error('Sin datos guardados')
+    const people=customers()
+    if(!ced)return Response.json({status:'ok',clientes:people})
+    const cliente=people.find(c=>c.cedula===text(ced))
+    if(!cliente)return Response.json({status:'missing'})
+    const ordenes=copy.bills.filter(o=>o.id===text(ced)).map(o=>({numero_op:o.op,total:o.total,saldo:o.balance,fecha:o.date,estado:o.balance>0?'ACTIVO':'COMPLETADO'}))
+    const data={status:'found',guardado:true,cliente,ordenes,cotizaciones:[]}
+    document.documentElement.dataset.cachedClient='true'
+    window.__HomeEasyClientes31.render(data)
+    return Response.json(data)
   }
+  if(!receiptPage)return
   const el=(tag,label)=>{const x=document.createElement(tag);x.textContent=label;return x}
-  const button=(label,cb)=>{const b=el('button',label);b.type='button';b.onclick=cb;return b}
-  function offlinePage(){
-    const uid=current(),form=$('local-receipt'),info=$('local-status')
-    let data,drafts=[],order,writing=false
-    function connection(){$('net').textContent=navigator.onLine?'En línea':'Sin señal';if(data)render()}
-    function lock(){
-      data=null;drafts=[];order=null;form.reset();form.hidden=true
-      $('lookup').value='';$('contents').hidden=true;$('unlock').hidden=false
-      $('matches').replaceChildren();$('drafts').replaceChildren();$('balance').textContent=''
-      info.textContent='Desbloquea tu copia para continuar.'
-      native(uid,'lock').catch(()=>{})
-    }
-    async function save(rows){
-      if(writing)return
-      writing=true
-      try{check(uid);await native(uid,'save',rows);drafts=rows;render()}
-      finally{writing=false}
-    }
-    function render(){
-      const pending=$('drafts')
-      pending.replaceChildren()
-      $('pending').hidden=!rights().write||!data.orders||!drafts.length
-      if(!$('pending').hidden)for(const row of drafts){
-        const card=el('article','')
-        card.append(el('b','OP '+row.op+' · '+money(row.amount)),el('p',row.name+' · '+row.method+' · '+when(row.time)),el('p',row.note))
-        if(row.sending)card.append(el('p','Resultado sin confirmar. Verifica el historial y Caja antes de volver a cobrar.'))
-        else if(navigator.onLine)card.append(button('Revisar con conexión',()=>{
-          sessionStorage.setItem(dispatchKey,row.id)
-          location.assign('abono.html?borrador=1')
+  const button=(title,cb)=>{const b=el('button',title);b.type='button';b.onclick=cb;return b}
+  const pending=()=>!navigator.onLine||!serverRows||!/^\d+$/.test(text($('n_recibo_display')?.innerText))
+  function updateButton(){
+    const b=$('btn-confirmar-abono')
+    if(!b)return
+    if(!navigator.onLine)$('n_recibo_display').textContent='Pendiente'
+    b.innerHTML=pending()?'<i class="fas fa-clock me-2"></i> Guardar abono pendiente':'<i class="fas fa-cloud-upload-alt me-2"></i> Confirmar y sincronizar'
+  }
+  window.receiptNumber=async url=>{
+    endpoint=url
+    if(navigator.onLine)await window.numeroHommy(url,'nextRecibo','n_recibo_display')
+    updateButton()
+  }
+  window.localOrders=rows=>{serverRows=rows;updateButton();render()}
+  window.clearStoredHistory=()=>{
+    $('tbody_pagos').replaceChildren()
+    $('seccion_historial').style.display='none'
+  }
+  window.usingStoredOrder=o=>!navigator.onLine||o?.guardado
+  async function reconnect(){
+    if(!endpoint||!authorized)return
+    try{
+      const result=await fetch(endpoint+'?init=LOAD').then(r=>r.json())
+      if(result.status!=='ok'||!Array.isArray(result.ordenes)||!navigator.onLine)return
+      const rows=result.ordenes.slice(1).filter(Boolean).map(o=>({numero:o[1],cedula:o[2],nombre:o[3],total:o[6],saldo:o[17]}))
+      window.setOrdenesCache(rows)
+      window.localOrders(rows)
+      if(window.HomeEasyDocs)window.__homeeasyDocsReady=window.HomeEasyDocs.init({url:endpoint,documentType:'recibo'})
+      await window.receiptNumber(endpoint)
+      const op=text($('numeroOP').value)
+      if(op&&rows.some(o=>text(o.numero)===op&&text(o.cedula)===text($('cedula').value)))window.buscarOrden()
+    }catch{updateButton()}
+  }
+  async function save(next){
+    const uid=current()
+    if(!usable()||!loaded||!rights().orders||!rights().write)throw Error('No hay una copia vigente para esta cuenta.')
+    await native(uid,'save',next)
+    if(uid!==current())return
+    drafts=next
+    render()
+  }
+  function render(){
+    const block=$('pending-receipts')
+    if(!block)return
+    block.replaceChildren()
+    block.hidden=!usable()||!rights().write||!rights().orders||!drafts.length
+    if(block.hidden)return
+    for(const row of drafts){
+      const card=el('article','')
+      card.append(el('b','Abono pendiente · '+money(row.amount)),el('p',row.name+' · OP '+row.op+' · '+when(row.time)))
+      if(row.sending)card.append(el('p','Resultado sin confirmar. Revisa el historial y Caja antes de volver a cobrar.'))
+      else if(serverRows&&navigator.onLine){
+        card.append(button('Revisar',()=>{
+          const o=serverRows.find(o=>text(o.numero)===row.op&&text(o.cedula)===row.ced)
+          if(!o||!valid({balance:Number(o.saldo)},row.amount,row.method))return alert('El saldo o la orden cambiaron. Revisa el historial antes de cobrar.')
+          selected=row.id
+          $('numeroOP').value=row.op
+          window.buscarOrden()
+          $('valorAbono').value=money(row.amount)
+          $('medioPago').value=row.method
+          $('conceptoAbono').value=row.note
+          window.calcularSaldo()
+          $('valorAbono').scrollIntoView({block:'center'})
         }))
-        const del=button('Eliminar borrador',async()=>{
-          if(writing||!confirm('¿Eliminar solo esta copia del iPhone?'))return
-          try{await save(drafts.filter(d=>d.id!==row.id))}catch(e){info.textContent=e.message}
-        })
-        del.className='light';card.append(del);pending.append(card)
       }
-      const list=$('matches')
-      list.replaceChildren()
-      for(const c of find(data,$('lookup').value)){
-        const card=el('article','')
-        card.append(el('b',c.name),el('p',[c.id,c.phone,c.address].filter(Boolean).join(' · ')))
-        for(const o of data.bills.filter(o=>o.id===c.id)){
-          card.append(el('p','OP '+o.op+' · Saldo guardado '+money(o.balance)))
-          if(rights().write&&o.balance>0){
-            const existing=drafts.find(d=>d.op===o.op)
-            if(existing)card.append(el('p','Ya hay un recibo pendiente para esta orden.'))
-            else card.append(button('Preparar recibo',()=>{
-              order={...o,name:c.name}
-              form.reset();form.hidden=false;$('result').textContent=''
-              $('balance').textContent=c.name+' · OP '+o.op+' · Saldo en la copia '+money(o.balance)
-              form.scrollIntoView({block:'start'})
-            }))
-          }
-        }
-        list.append(card)
-      }
-      if(!list.childElementCount)list.append(el('p','Sin coincidencias en la copia guardada.'))
-    }
-    $('unlock').onclick=async()=>{
-      $('unlock').disabled=true
-      try{
-        const copy=await open(uid)
-        data=copy.data;drafts=copy.drafts
-        $('contents').hidden=false;$('unlock').hidden=true
-        info.textContent='Copia del '+when(data.time)+' · '+data.people.length+(data.people.length===1?' cliente.':' clientes.')+' Los saldos pueden cambiar.'
-        render()
-      }catch(e){info.textContent=e.message}
-      finally{$('unlock').disabled=false}
-    }
-    $('lookup').oninput=render
-    $('cancel').onclick=()=>{form.hidden=true;form.reset()}
-    form.onsubmit=async e=>{
-      e.preventDefault()
-      if(writing)return
-      const raw=$('amount').value.replace(/[$ ]/g,'')
-      const amount=/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(raw)?Number(raw.replace(/\./g,'')):0,method=$('method').value
-      if(!rights().write||!valid(order,amount,method)||drafts.some(d=>d.op===order.op)){
-        $('result').textContent='Revisa el valor, el saldo disponible y los recibos pendientes.';return
-      }
-      const draft={...order,ced:order.id,id:crypto.randomUUID(),amount,method,note:$('note').value.trim(),time:Date.now()}
-      try{await save([draft,...drafts]);form.hidden=true;form.reset();window.scrollTo(0,0)}
-      catch(e){$('result').textContent=e.message}
-    }
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&data)lock()})
-    window.addEventListener('pagehide',()=>{if(data)lock()})
-    setInterval(()=>{if(data&&!allowed(meta(),rights()))lock()},30000)
-    window.addEventListener('offline',connection);window.addEventListener('online',connection);connection()
-  }
-  if(path==='abono.html'&&new URLSearchParams(location.search).get('borrador')==='1'){
-    const id=sessionStorage.getItem(dispatchKey)
-    let ready=false,rows,copy,draft,uid,busy=false
-    const message=s=>{const x=$('review-note');if(x)x.textContent=s}
-    async function restore(){
-      if(!ready||!rows||busy)return
-      busy=true
-      try{
-        uid=current()
-        copy=await open(uid)
-        draft=copy.drafts.find(d=>d.id===id&&!d.sending)
-        const op=rows.find(o=>text(o.numero)===draft?.op&&text(o.cedula)===draft.ced)
-        if(!op||!rights().write||!rights().orders||!valid({balance:Number(op.saldo)},draft.amount,draft.method))throw Error('Comprueba la orden y su saldo. El borrador se conserva en este iPhone.')
-        $('numeroOP').value=draft.op
-        window.buscarOrden()
-        $('valorAbono').value=money(draft.amount)
-        $('medioPago').value=draft.method
-        $('conceptoAbono').value=draft.note
-        window.calcularSaldo()
-        message('Borrador del '+when(draft.time)+' · Comprueba el saldo y el historial antes de registrar.')
-      }catch(e){draft=null;message(e.message||'Abre de nuevo el borrador.')}
-    }
-    window.addEventListener('homeeasy:page-auth-ready',()=>{ready=true;restore()})
-    window.localOrders=list=>{rows=list;restore()}
-    window.localPayment=async(status,op,customer,amount,method,note)=>{
-      check(uid)
-      if(!draft||!rights().write||!rights().orders)throw Error('Vuelve a abrir el borrador.')
-      if(status==='sending'&&(draft.sending||draft.op!==op||draft.ced!==customer||draft.amount!==amount||draft.method!==method||draft.note!==note))throw Error('El pago no coincide con el borrador. Revisa los datos antes de registrar.')
-      let next=copy.drafts.filter(d=>d.id!==id)
-      if(status!=='done')next.push({...draft,sending:status==='sending'})
-      await native(uid,'save',next)
-      copy.drafts=next
-      draft=next.find(d=>d.id===id)
-      if(status==='done')sessionStorage.removeItem(dispatchKey)
+      const remove=button('Descartar',async()=>{
+        if(!confirm('¿Eliminar este borrador del iPhone?'))return
+        try{await save(drafts.filter(d=>d.id!==row.id));if(selected===row.id)selected=null}
+        catch(e){alert(e.message)}
+      })
+      remove.className='light';card.append(remove);block.append(card)
     }
   }
-  if(path==='index.html'){
-    window.addEventListener('homeeasy:index-auth-ready',()=>sync())
-    window.addEventListener('online',()=>sync(true))
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
-    function route(){
-      if(meta()&&!navigator.onLine&&!location.search.includes('online=1'))location.replace('local.html')
-    }
-    window.addEventListener('offline',route)
-    route()
+  window.handleSavedReceipt=async order=>{
+    await waitForRead()
+    const op=text($('numeroOP').value),ced=text($('cedula').value)
+    const amount=Number($('valorAbono').value.replace(/\D/g,'')),method=$('medioPago').value
+    const previous=drafts.find(d=>d.op===op)
+    try{
+      if(previous&&(previous.id!==selected||previous.sending||pending()))throw Error('Ya tienes un abono pendiente para esta orden. Revísalo antes de continuar.')
+      if(selected&&!previous)throw Error('La orden no corresponde al abono que estás revisando.')
+      if(!pending()){
+        if(!serverRows.some(r=>text(r.numero)===op&&text(r.cedula)===ced)||text(order?.numero)!==op)throw Error('Vuelve a buscar la orden para confirmar el saldo.')
+        return false
+      }
+      if(!usable()||!rights().orders||!rights().write)throw Error('No hay una copia vigente. Recupera la conexión antes de cobrar.')
+      const bill=copy.bills.find(o=>o.op===op&&o.id===ced)
+      if(!valid(bill,amount,method)||text(order?.numero)!==op)throw Error('Revisa la orden, el valor, el saldo y el medio de pago.')
+      const row={op,ced,name:text(order.nombre),amount,method,note:text($('conceptoAbono').value),id:crypto.randomUUID(),time:Date.now()}
+      await save([row,...drafts])
+      $('valorAbono').value='';$('medioPago').value='';$('conceptoAbono').value=''
+      window.calcularSaldo()
+      $('pending-receipts').scrollIntoView({block:'center'})
+    }catch(e){alert(e.message||'No se pudo guardar el abono.')}
+    return true
   }
-  document.addEventListener('DOMContentLoaded',()=>{
-    if(path==='local.html')return offlinePage()
-    const link=document.querySelector('.local-shortcut')
-    if(link){
-      const refresh=()=>{link.hidden=navigator.onLine||!meta()}
-      window.addEventListener('online',refresh);window.addEventListener('offline',refresh);refresh()
-    }
-    if($('local-refresh'))$('local-refresh').onclick=()=>sync(true)
-    if($('local-login'))$('local-login').hidden=!meta()
-    if($('review-note'))$('review-note').hidden=!window.localPayment
-  })
+  window.localPayment=async(status,op,customer,amount,method,note)=>{
+    if(!selected){if(status==='done')sync(true);return}
+    const draft=drafts.find(d=>d.id===selected)
+    if(!draft)throw Error('Revisa el abono pendiente.')
+    if(status==='sending'&&(draft.sending||draft.op!==op||draft.ced!==customer||draft.amount!==amount||draft.method!==method||draft.note!==note))throw Error('El pago no coincide con el borrador. Revisa los datos antes de registrar.')
+    const next=drafts.filter(d=>d.id!==selected)
+    if(status!=='done')next.push({...draft,sending:status==='sending'})
+    await save(next)
+    if(status==='done'){selected=null;sync(true)}
+  }
 })()
