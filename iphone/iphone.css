@@ -19,3 +19,11 @@ html[data-iphone="calendario"] #homeeasy-app-header .he-app-header-brand{max-wid
 html[data-iphone="documentos"] nav.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 html[data-iphone="documentos"] nav.tabs .tab{min-width:0;width:100%;height:auto;min-height:44px;white-space:normal;font-size:13px;padding:6px}
 }
+/* Keep Agenda's full-screen search and close controls above the shared header. */
+html[data-iphone="calendario"] #homeeasy-app-header{z-index:2000}
+html[data-iphone="calendario"] .fs-header [role="button"]{display:grid;place-items:center;min-height:44px;min-width:44px;flex-shrink:0}
+html[data-iphone="calendario"] .fs-header{padding:calc(8px + env(safe-area-inset-top)) 12px 8px;gap:8px}
+html[data-iphone="calendario"] .fs-header input{min-width:0}
+html[data-iphone="calendario"] .modal-content{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 38px)}
+html[data-iphone="configuracion"] .panel :is(.he-users-empty,.empty-state){overflow-wrap:anywhere;word-break:break-word;min-width:0}
+html[data-iphone="configuracion"] .panel .control{min-width:0;max-width:100%}

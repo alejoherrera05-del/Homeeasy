@@ -225,3 +225,13 @@ test('documentos con número ausente se bloquean sin inventar el consecutivo y p
    assert.match(html,/if \(!window.verificarNumeroHommy/)
  }
 })
+test('Agenda coloca los controles de cierre por encima del encabezado y admite toques de 44 puntos',()=>{
+  const css=readFileSync('www/iphone.css','utf8')
+  const page=readFileSync('www/calendario.html','utf8')
+  const header=Number(css.match(/#homeeasy-app-header\{z-index:(\d+)/)?.[1])
+  for(const selector of ['.fullscreen-modal','.modal']){
+    const layer=Number(page.split(selector+' {')[1]?.split('}')[0].match(/z-index:\s*(\d+)/)?.[1])
+    assert.ok(header>0 && layer>header)
+  }
+  assert.match(css,/\.fs-header \[role="button"\].*min-height:44px;min-width:44px/)
+})
