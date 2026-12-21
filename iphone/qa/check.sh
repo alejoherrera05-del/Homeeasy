@@ -11,6 +11,7 @@ if [ -f qa/tour/run.js ]; then
   xcrun simctl uninstall "$device" "$bundle"
   cp build/SceneDelegate.swift ios/App/App/SceneDelegate.swift
   node build.mjs
+  node -e "const fs=require('fs'),f='www/avisos.js';fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('setAlerts,changes,reminders}', 'setAlerts,changes,reminders,milestone,salesSummary}'))"
   cat simulator-captures.js >> www/iphone.js
   npx cap copy ios
 fi

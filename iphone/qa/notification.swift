@@ -20,7 +20,7 @@ final class NotificationTests: XCTestCase {
         }
         shot("permiso")
         allow.tap()
-        for (name, term) in [("pedido", "orden de pedido"), ("abono", "registró un abono"), ("cotizacion", "creó una cotización")] {
+        for (name, term) in [("avance", "Nos falta vender"), ("meta", "Cumplimos la meta"), ("record", "Superamos las ventas")] {
             let banner = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", term)).firstMatch
             let visible = banner.waitForExistence(timeout: 19)
             if visible { Thread.sleep(forTimeInterval: 0.7) }
