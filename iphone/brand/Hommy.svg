@@ -34,8 +34,21 @@
     <rect x="192" y="599" width="53" height="332" rx="21" fill="#502d28"/>
     <path fill="#82554a" d="M192 691V623 Q192 598 213 599 H225 V821Z"/>
   </g>
+  <linearGradient id="rosa" x1=".12" y1=".06" x2=".88" y2=".96">
+    <stop stop-color="#ffd2d9"/><stop offset=".43" stop-color="#ed9eaf"/><stop offset=".82" stop-color="#ca647f"/><stop offset="1" stop-color="#a6455a"/>
+  </linearGradient>
+  <linearGradient id="pliegue" x1=".2" y1="0" x2=".9" y2=".8">
+    <stop stop-color="#fff4f5" stop-opacity=".38"/><stop offset=".7" stop-color="#f7b1bb" stop-opacity=".06"/>
+  </linearGradient>
 </defs>
-<rect width="1254" height="1254" fill="#fcf4e7"/>
+<g id="Fondo-HomeEasy">
+  <rect width="1254" height="1254" fill="url(#rosa)"/>
+  <path fill="#a6455a" opacity=".12" d="M-20 387Q34 116 308 -15H530Q113 156 -20 507Z"/>
+  <path fill="url(#pliegue)" d="M-10 245C125 82 260 122 445 -20H-10Z"/>
+  <path fill="#fff1f6" opacity=".12" d="M0 976Q132 1200 611 1254H0Z"/>
+  <path fill="#ffb9c9" opacity=".24" d="M1254 818Q1111 1085 759 1254H1254Z"/>
+  <path fill="#ffd3df" opacity=".14" d="M762 1254Q990 1115 1254 1078V1254Z"/>
+</g>
 <g transform="rotate(-3 627 627)">
   <g id="Carcasa">
     <path fill="#67172a" d="M627 356 C1002 356 1036 450 1036 770 C1036 1020 951 1149 627 1149 C303 1149 218 1020 218 770 C218 450 252 356 627 356Z"/>

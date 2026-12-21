@@ -103,13 +103,69 @@ final class HommyController: CAPBridgeViewController {
 public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "HommyPlugin"
     public let jsName = "Hommy"
-    public let pluginMethods: [CAPPluginMethod] = ["status", "lock", "alerts", "bindAlerts", "team", "schedule", "testAlert", "place"].map {
+    public let pluginMethods: [CAPPluginMethod] = ["status", "lock", "alerts", "bindAlerts", "team", "schedule", "testAlert", "place", "diagnostics", "shareReport"].map {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private let prefs = UserDefaults.standard
     private let center = UNUserNotificationCenter.current()
     private let ids = (0..<60).map { "hommy.agenda.\($0)" }
     private var generation = 0
+
+    @objc func diagnostics(_ call: CAPPluginCall) {
+        center.getNotificationSettings { settings in
+            self.center.getPendingNotificationRequests { requests in
+                DispatchQueue.main.async {
+                    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+                    let camera: String
+                    switch AVCaptureDevice.authorizationStatus(for: .video) {
+                    case .authorized: camera = "permitida"
+                    case .notDetermined: camera = "sin solicitar"
+                    default: camera = "restringida"
+                    }
+                    let alerts: String
+                    switch settings.authorizationStatus {
+                    case .authorized: alerts = "permitidos"
+                    case .notDetermined: alerts = "sin solicitar"
+                    case .provisional, .ephemeral: alerts = "provisionales"
+                    default: alerts = "desactivados"
+                    }
+                    let context = LAContext()
+                    let biometric = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+                    let pending = requests.filter { $0.identifier.hasPrefix("hommy.agenda.") }.count
+                    let lines = [
+                        "iOS " + UIDevice.current.systemVersion + " · Compilación " + version,
+                        "Biometría " + (biometric ? "disponible" : "no disponible"),
+                        "Cámara " + camera,
+                        "ARKit " + (ARWorldTrackingConfiguration.isSupported ? "compatible" : "no disponible"),
+                        "Profundidad " + (ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) ? "compatible" : "no disponible"),
+                        "Avisos " + alerts + " · Agenda pendiente " + String(pending)
+                    ]
+                    call.resolve(["summary": lines.joined(separator: "\n")])
+                }
+            }
+        }
+    }
+
+    @objc func shareReport(_ call: CAPPluginCall) {
+        guard let text = call.getString("text"), text.hasPrefix("Hommy · Informe de diagnóstico"),
+              text.utf8.count < 32000 else { call.reject("Informe inválido"); return }
+        DispatchQueue.main.async {
+            guard let host = self.bridge?.viewController, host.presentedViewController == nil else {
+                call.reject("Cierra la ventana actual primero."); return
+            }
+            let share = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+            if let pop = share.popoverPresentationController {
+                pop.sourceView = host.view
+                pop.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+                pop.permittedArrowDirections = []
+            }
+            share.completionWithItemsHandler = { _, completed, _, error in
+                if let error = error { call.reject(error.localizedDescription) }
+                else { call.resolve(["shared": completed]) }
+            }
+            host.present(share, animated: true)
+        }
+    }
 
     @objc func status(_ call: CAPPluginCall) {
         call.resolve(["lock": prefs.bool(forKey: "hommy.lock"),

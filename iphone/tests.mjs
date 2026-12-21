@@ -174,3 +174,54 @@ test('si falla la red, mantiene visitas y al volver recibe el lote pendiente una
   await c.window.HommyNotices.setAlerts(false)
   assert.equal(c.state.enabled,false)
 })
+
+test('la capa de iOS incluye diagnóstico en perfil y seguridad y carga el estilo sin tocar la web',()=>{
+  for(const name of ['perfil','configuracion']){
+    const html=readFileSync('www/'+name+'.html','utf8')
+    assert.equal(html.match(/id="diag-toggle"/g)?.length,1)
+    assert.ok(html.indexOf('diagnostico.js')<html.indexOf('iphone.js'))
+    assert.match(html,/href="iphone.css"/)
+    assert.doesNotMatch(readFileSync('../'+name+'.html','utf8'),/diag-toggle/)
+  }
+})
+test('diagnóstico voluntario con límite y borrado al salir, sin URL, datos de campos ni errores literales',async()=>{
+  const map=new Map(),ev={}
+  const localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}
+  const addEventListener=(k,f)=>{ev[k]=f}
+  const window={addEventListener,fetch:async()=>({ok:false,status:502})}
+  const document={addEventListener,getElementById:()=>null,documentElement:{dataset:{}}}
+  runInNewContext(readFileSync('diagnostico.js','utf8'),{window,document,location:{pathname:'/perfil.html'},performance:{now:()=>450},localStorage})
+  ev.error({target:window,message:'privado'})
+  assert.equal(map.size,0)
+  map.set('hommy.diagnostico.v1.activo','1')
+  for(let i=0;i<130;i++)ev.error({target:window,message:'privado',lineno:i})
+  ev.unhandledrejection({reason:'teléfono privado'})
+  await window.fetch('https://example.test/privado?password=oculta',{body:'datos del cliente'})
+  window.hommyLog('privado')
+  const log=map.get('hommy.diagnostico.v1')
+  assert.equal(JSON.parse(log).length,120)
+  assert.match(log,/respuesta HTTP",502/)
+  assert.doesNotMatch(log,/privado|oculta|cliente|example/)
+  ev['homeeasy:auth-change']({detail:{user:null}})
+  assert.equal(map.size,0)
+})
+test('documentos con número ausente se bloquean sin inventar el consecutivo y permiten reintentar',async()=>{
+ const field={innerText:'...',replaceChildren(child){this.child=child;this.innerText=child.textContent}}
+ const document={addEventListener:()=>{},getElementById:()=>field,createElement:()=>({})}
+ const window={hommyLog:()=>{}}
+ let value
+ runInNewContext(readFileSync('iphone.js','utf8'),{window,document,alert:()=>{},fetch:async()=>({ok:true,json:async()=>({status:'ok',nextPedido:value})})})
+ for(value of [undefined,0,'...',null,'-1','undefined']){
+   await window.numeroHommy('local','nextPedido','num')
+   assert.equal(field.innerText,'Reintentar')
+   assert.equal(window.verificarNumeroHommy('num'),false)
+ }
+ value='0081';field.child.onclick();await flush()
+ assert.equal(field.innerText,'0081')
+ assert.equal(window.verificarNumeroHommy('num'),true)
+ for(const page of ['pedido','abono','cotizacion']){
+   const html=readFileSync('www/'+page+'.html','utf8')
+   assert.match(html,/window.numeroHommy\(URL_G,/)
+   assert.match(html,/if \(!window.verificarNumeroHommy/)
+ }
+})

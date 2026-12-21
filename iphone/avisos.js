@@ -122,6 +122,8 @@
     if (!current(v)) return
     const failed=results.flatMap((r,i)=>r.status==='rejected'?[i?'agenda':'actividad']:[])
     if (!canReadTeam() && !can('agenda.read')) { report('Tu rol no tiene acceso a estos avisos.'); return }
+    if (failed.includes('actividad')) window.hommyLog?.('error actividad')
+    if (failed.includes('agenda')) window.hommyLog?.('error agenda')
     if (!failed.length) sessionStorage.setItem(key(owner),String(started))
     report(failed.length ? 'No se actualizó '+failed.join(' ni ')+'. Se reintentará automáticamente.' :
       [canReadTeam()?'Actividad del equipo':'',can('agenda.read')?'Agenda':''].filter(Boolean).join(' · ')+' al día.')
