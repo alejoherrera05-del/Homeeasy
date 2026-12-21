@@ -317,3 +317,31 @@ test('Caja y acceso de iPhone incluyen recursos locales y un teclado adaptable',
   assert.match(css,/#pin-screen\s*\{[^}]*overflow-y:auto/)
   assert.match(css,/@media \(orientation:landscape\)[\s\S]*#pin-screen \.pin-pad \{grid-area:/)
 })
+test('Seguridad muestra importes aunque se valide la cuenta antes de cargar la pantalla',async()=>{
+  const c=connection()
+  c.state.allowed.add('reportes.read')
+  c.document.readyState='loading'
+  await c.emit('homeeasy:page-auth-ready')
+  const label={hidden:true}
+  const box={closest:()=>label}
+  c.document.getElementById=id=>id==='hommy-amounts'?box:null
+  c.document.readyState='interactive'
+  await c.emit('DOMContentLoaded')
+  assert.equal(label.hidden,false)
+  assert.equal(box.checked,false)
+})
+test('visor · al cambiar de modelo cancela la espera anterior sin bloquear el nuevo',async()=>{
+  const source=readFileSync('www/production/studio-core.js','utf8')
+  const {HomeEasyStudioController}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+  const viewer=Object.assign(new EventTarget(),{dataset:{},removeAttribute(){}})
+  const arButton=Object.assign(new EventTarget(),{dataset:{}})
+  const controller=new HomeEasyStudioController({viewer,arButton})
+  controller.callbacks.onDebug=()=>{}
+  const first=controller._waitForViewer(0,'blob:old')
+  controller.invalidateActive()
+  const next=controller._waitForViewer(controller.buildToken,'blob:new')
+  viewer.dispatchEvent(new Event('load'))
+  await Promise.all([first,next])
+  assert.equal(controller.cancelViewerWait,null)
+  assert.equal(viewer.src,'blob:new')
+})

@@ -124,3 +124,18 @@ ship('sweetalert2/LICENSE','sweetalert2-LICENSE')
 ship('@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2','montserrat.woff2')
 ship('@fontsource-variable/montserrat/LICENSE','montserrat-LICENSE')
 writeFileSync('www/ui/text.css','@font-face{font-family:Montserrat;font-style:normal;font-weight:100 900;font-display:swap;src:url(montserrat.woff2) format("woff2")}')
+
+// Cancel an obsolete viewer load immediately. Otherwise its timeout reaches
+// the product selector after another curtain is ready and disables placement.
+const studio='www/production/studio-core.js'
+let core=readFileSync(studio,'utf8')
+for(const [before,after] of [
+  ['this.buildToken+=1;', 'this.buildToken+=1;this.cancelViewerWait?.();'],
+  ['const finish=error=>{clearTimeout(timeout);','const finish=error=>{this.cancelViewerWait=null;clearTimeout(timeout);'],
+  ['this.viewer.addEventListener("load",onLoad);','this.cancelViewerWait=()=>finish();this.viewer.addEventListener("load",onLoad);'],
+  ['const failure=studioError(error,"BUILD_FAILED",','if(token!==this.buildToken){this._revoke(result);return null;}const failure=studioError(error,"BUILD_FAILED",']
+]){
+  if(core.split(before).length!==2)throw Error('Revisar el ciclo del visor 3D de iPhone')
+  core=core.replace(before,after)
+}
+writeFileSync(studio,core)

@@ -202,7 +202,11 @@
     busy=enabled=false
     owner=uid
     const state=await plugin().bindAlerts({owner})
-    if (revision!==v) return
+    // A cached session and a fast native callback can precede the settings markup.
+    if (document.readyState==='loading') {
+      await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}))
+    }
+    if (revision!==v || profile()?.uid!==uid) return
     enabled=state.alerts
     const button=document.getElementById('iphone-alert')
     if (button) button.textContent=enabled?'Desactivar':'Activar'
