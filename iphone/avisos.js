@@ -59,7 +59,48 @@
     return [...items.values()].sort((a,b)=>a.at-b.at).slice(0,60)
   }
 
-  if (typeof window==='undefined') { module.exports={changes,reminders}; return }
+  function salesSummary(report,goal,now=new Date()) {
+    const rows=report?.data?.ordenes??report?.ordenes
+    if(!Array.isArray(rows)||[report,goal].some(x=>['error','failed','unauthorized'].includes(norm(x?.status))))throw Error('Informe no disponible.')
+    const target=Number(goal?.meta??goal?.valor??goal?.data?.meta)
+    if(!Number.isFinite(target)||target<=0)throw Error('Meta sin configurar.')
+    const month=d=>d.getFullYear()*12+d.getMonth()
+    let total=0,previous=0
+    for(const order of rows){
+      if(norm(order?.estado)==='anulada')continue
+      const date=new Date(order?.fecha)
+      const value=Number(order?.total)
+      if(!order?.fecha||isNaN(date.getTime())||order.total==null||!Number.isFinite(value))throw Error('Informe incompleto.')
+      const age=month(now)-month(date)
+      if(age===0)total+=value
+      if(age===1)previous+=value
+    }
+    return {month:month(now),day:now.getDate(),total,previous,target}
+  }
+
+  function milestone({month,day,total,previous,target},before,amounts){
+    const state=before?.month===month?{...before}:{month}
+    const money=n=>'$'+Math.round(n).toLocaleString('es-CO')
+    const notes=[]
+    if(total>=target && state.goal!==target){
+      state.goal=target
+      notes.push('¡Cumplimos la meta de ventas del mes!')
+    }
+    if(previous>0 && total>previous && !state.record){
+      state.record=true
+      notes.push('¡Superamos las ventas del mes pasado!')
+    }
+    if(!notes.length && state.day!==day && amounts){
+      if(previous>0 && total<=previous){
+        const gap=Math.floor(previous-total)+1
+        notes.push('Nos falta vender '+money(gap)+' para superar el mes pasado.')
+      }else if(total<target)notes.push('Faltan '+money(Math.ceil(target-total))+' para cumplir la meta del mes.')
+    }
+    if(notes.length)state.day=day
+    return {state,body:notes.join(' ')}
+  }
+
+  if (typeof window==='undefined') { module.exports={changes,reminders,salesSummary,milestone}; return }
 
   const plugin = () => window.Capacitor?.Plugins?.Hommy
   const profile = () => window.HomeEasyAuth?.getCurrentProfile()
@@ -71,6 +112,23 @@
   const report = text => {
     const el = document.getElementById('iphone-sync')
     if (el) el.textContent=text
+  }
+  const salesKey=uid=>'hommy.ventas.v1.'+uid
+  const option=uid=>'hommy.importes.v1.'+uid
+  const canSell=()=>can('reportes.read')
+  async function sales(v,auth,api){
+    if(!canSell())return
+    const uid=owner,key=salesKey(uid)
+    let last
+    try{last=JSON.parse(localStorage.getItem(key))}catch{}
+    const age=Date.now()-Number(last?.checked)
+    if(age>=0&&age<300000)return
+    const get=tipo=>api.get({tipo,t:Date.now(),dispositivoId:api.getDeviceInfo().id,appSessionToken:auth.getAppSessionToken()},{timeoutMs:30000})
+    const [rows,goal]=await Promise.all([get('GET_REPORTES'),get('GET_META')])
+    if(!current(v)||!canSell())return
+    const {state,body}=milestone(salesSummary(rows,goal),last,localStorage.getItem(option(uid))==='1')
+    if(body)await plugin().team({owner,body})
+    if(current(v))localStorage.setItem(key,JSON.stringify({...state,checked:Date.now()}))
   }
   async function activity(v, auth, api) {
     if (!canReadTeam()) { localStorage.removeItem(key(owner)); return }
@@ -116,17 +174,17 @@
     busy=true
     report('Sincronizando avisos…')
     const args=[v,window.HomeEasyAuth,window.HomeEasyCore]
-    const results=await Promise.allSettled([activity(...args),agenda(...args)])
+    const results=await Promise.allSettled([activity(...args),agenda(...args),sales(...args)])
     if (revision!==v) return
     busy=false
     if (!current(v)) return
-    const failed=results.flatMap((r,i)=>r.status==='rejected'?[i?'agenda':'actividad']:[])
-    if (!canReadTeam() && !can('agenda.read')) { report('Tu rol no tiene acceso a estos avisos.'); return }
+    const failed=results.flatMap((r,i)=>r.status==='rejected'?[['actividad','agenda','ventas'][i]]:[])
+    if (!canSell() && !canReadTeam() && !can('agenda.read')) { report('Tu rol no tiene acceso a estos avisos.'); return }
     if (failed.includes('actividad')) window.hommyLog?.('error actividad')
     if (failed.includes('agenda')) window.hommyLog?.('error agenda')
     if (!failed.length) sessionStorage.setItem(key(owner),String(started))
     report(failed.length ? 'No se actualizó '+failed.join(' ni ')+'. Se reintentará automáticamente.' :
-      [canReadTeam()?'Actividad del equipo':'',can('agenda.read')?'Agenda':''].filter(Boolean).join(' · ')+' al día.')
+      [canReadTeam()?'Actividad del equipo':'',can('agenda.read')?'Agenda':'',canSell()?'Ventas':''].filter(Boolean).join(' · ')+' al día.')
   }
   function stop() {
     revision++
@@ -148,13 +206,27 @@
     enabled=state.alerts
     const button=document.getElementById('iphone-alert')
     if (button) button.textContent=enabled?'Desactivar':'Activar'
+    const amounts=document.getElementById('hommy-amounts')
+    if(amounts&&canSell()){
+      amounts.closest('label').hidden=false
+      amounts.checked=localStorage.getItem(option(uid))==='1'
+      amounts.onchange=()=>{
+        if(uid!==profile()?.uid||!canSell())return
+        localStorage.setItem(option(uid),amounts.checked?'1':'0')
+        const k=salesKey(uid)
+        let old
+        try{old=JSON.parse(localStorage.getItem(k))}catch{}
+        localStorage.setItem(k,JSON.stringify({...old,checked:0}))
+        refresh(true)
+      }
+    }
     if (enabled) await refresh()
     else stop()
   }
   async function setAlerts(on) {
     const uid=profile()?.uid
     if (!uid || uid!==owner) throw Error('Espera a que se valide tu sesión.')
-    if (on && !can('agenda.read') && !canReadTeam()) throw Error('Tu rol no permite consultar estos avisos.')
+    if (on && !canSell() && !can('agenda.read') && !canReadTeam()) throw Error('Tu rol no permite consultar estos avisos.')
     stop()
     const state=await plugin().alerts({owner,enabled:on})
     if (state.alerts && profile()?.uid===uid) { enabled=true; await refresh(true) }
@@ -165,6 +237,7 @@
     window.addEventListener(event,()=>ready().catch(()=>report('No se pudieron iniciar los avisos.')))
   window.addEventListener('homeeasy:auth-change',({detail})=>{
     if (!detail.user || (owner && detail.user.uid!==owner)) {
+      if(owner)localStorage.removeItem(option(owner))
       stop()
       owner=null
       plugin()?.alerts({enabled:false}).catch(()=>{})

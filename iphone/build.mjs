@@ -14,10 +14,10 @@ for(const name of readdirSync('..')){
     .replace('await auth.signIn(email,password,{remember:rememberInput.checked});', 'const keep=await window.prepareFaceSession();await auth.signIn(email,password,{remember:keep||rememberInput.checked});')
   }
   if(name==='ar-homeeasy-v3.html'){
-    html=html.replace(/Cuando el modelo esté listo,[^<]+/,'Ingresa tus medidas y apunta a la ventana. Puedes ajustar la posición arrastrando.')
+    html=html.replace(/Cuando el modelo esté listo,[^<]+/,'Apunta al marco para colocar la cortina a escala.')
       .replace('id="ar-button"', 'id="ar-button" aria-describedby="placement-note"')
       .replace('Ver en mi espacio','Colocar en mi ventana')
-      .replace('<div class="viewer-footer">','<p id="placement-note" class="viewer-caption" role="status"></p><div class="viewer-footer">')
+      .replace('<div class="viewer-footer">','<div class="viewer-footer"><p id="placement-note" role="status"></p>')
       .replace('id="viewer"', 'id="viewer" ar-usdz-max-texture-size="1024"')
   }
   if (name==='calendario.html'){
@@ -45,12 +45,36 @@ for(const name of readdirSync('..')){
     html=html.slice(0,first)+'window.numeroHommy(URL_G,"'+key+'","'+field+'");'+html.slice(last)
     html=html.replace(head,head+'\n        if (!window.verificarNumeroHommy("'+field+'")) return;')
   }
+  if(name==='index.html')html=html.replace('<div class="nav-groups">',`
+    <section class="local-tile">
+      <a href="local.html"><b>En este iPhone</b><span id="local-sync">Clientes y recibos sin conexión</span></a>
+      <button type="button" id="local-refresh" aria-label="Actualizar copia del iPhone">↻</button>
+    </section><div class="nav-groups">`)
+  if(name==='login.html')html=html.replace('</form>','</form><a href="local.html" id="local-login" hidden>Abrir mi copia sin conexión</a>')
+  if(name==='abono.html'){
+    const patch=(before,after)=>{
+      if(!html.includes(before))throw Error('Revisar recibos sin conexión '+before)
+      html=html.replace(before,after)
+    }
+    patch('<div id="area-pdf">','<div id="review-note" role="status" hidden>Actualizando órdenes para revisar el borrador…</div><div id="area-pdf">')
+    patch('setOrdenesCache(ordenesArr);','setOrdenesCache(ordenesArr); window.localOrders?.(ordenesArr);')
+    patch('ordenActual.totalPagadoPrevio = totalPagado;','ordenActual.totalPagadoPrevio = totalPagado; if(window.localPayment)calcularSaldo();')
+    patch("var requestIdAbono = abonoIntento.requestId;",`await window.localPayment?.('sending',numOP,ced,valAbono,mPago,concepto);
+            var requestIdAbono = abonoIntento.requestId;`)
+    patch("abonoRegistroEstado = 'registrado';",`abonoRegistroEstado = 'registrado';
+                if(window.localPayment)await window.localPayment('done').catch(()=>alert('Pago confirmado. Revisa y elimina el borrador local.'));`)
+    patch('if (json.definitive === true) {',`if (json.definitive === true) {
+                    if(window.localPayment)await window.localPayment('reset');`)
+  }
+  if(['abono.html','clientes.html'].includes(name)){
+    html=html.replace('</body>','<a class="local-shortcut" href="local.html" hidden>Sin señal · Abrir copia</a></body>')
+  }
   const diag=readFileSync('diagnostico.html','utf8')
   if(name==='perfil.html')html=html.replace('<div class="security-strip">',diag+'<div class="security-strip">')
   if(name==='configuracion.html')html=html.replace(readFileSync('settings.html','utf8'),'$&'+diag)
   html=html.replace('</head>','<link rel="stylesheet" href="iphone.css"></head>')
-  writeFileSync('www/'+name,html.replace(/<head[^>]*>/i,'$&<script src="diagnostico.js"></script><script src="avisos.js"></script><script src="iphone.js"></script>'))
+  writeFileSync('www/'+name,html.replace(/<head[^>]*>/i,'$&<script src="diagnostico.js"></script><script src="local.js"></script><script src="avisos.js"></script><script src="iphone.js"></script>'))
 }
 cpSync('iphone.js','www/iphone.js')
 cpSync('avisos.js','www/avisos.js')
-for (const file of ['diagnostico.js','iphone.css']) cpSync(file,'www/'+file)
+for (const file of ['diagnostico.js','iphone.css','local.js','local.html']) cpSync(file,'www/'+file)

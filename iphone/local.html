@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hommy · Sin conexión</title><link rel="stylesheet" href="iphone.css">
+<script src="homeeasy-auth-config.js"></script><script src="homeeasy-auth.js"></script><script src="local.js"></script>
+</head><body id="local-page">
+<main>
+<header><a href="index.html?online=1">‹ Inicio</a><strong>Hommy</strong><span id="net"></span></header>
+<h1>En este iPhone</h1>
+<p id="local-status" role="status">Desbloquea tu copia para continuar.</p>
+<button id="unlock">Abrir con Face ID o código</button>
+<div id="contents" hidden>
+<section id="pending"><h2>Recibos pendientes</h2><p>Son borradores. El pago solo queda registrado cuando lo confirmas con conexión.</p><div id="drafts"></div></section>
+<label for="lookup">Clientes y pedidos</label>
+<input type="search" id="lookup" placeholder="Nombre, cédula o pedido" autocomplete="off">
+<div id="matches"></div>
+<form id="local-receipt" hidden>
+<h2>Preparar recibo</h2><p id="balance"></p>
+<label>Valor del abono en pesos<input id="amount" inputmode="numeric" required placeholder="0" maxlength="15"></label>
+<label>Medio de pago<select id="method" required><option value="">Seleccionar</option><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>TARJETA</option></select></label>
+<label>Concepto<textarea id="note" maxlength="160" rows="2"></textarea></label>
+<p id="result" role="status"></p>
+<button>Guardar borrador en el iPhone</button><button type="button" class="light" id="cancel">Cancelar</button>
+</form>
+</div></main></body></html>

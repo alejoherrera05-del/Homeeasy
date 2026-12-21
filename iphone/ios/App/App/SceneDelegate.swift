@@ -103,13 +103,87 @@ final class HommyController: CAPBridgeViewController {
 public final class HommyPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "HommyPlugin"
     public let jsName = "Hommy"
-    public let pluginMethods: [CAPPluginMethod] = ["status", "lock", "alerts", "bindAlerts", "team", "schedule", "testAlert", "place", "diagnostics", "shareReport"].map {
+    public let pluginMethods: [CAPPluginMethod] = ["status", "offline", "lock", "alerts", "bindAlerts", "team", "schedule", "testAlert", "place", "diagnostics", "shareReport"].map {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     private let prefs = UserDefaults.standard
     private let center = UNUserNotificationCenter.current()
     private let ids = (0..<60).map { "hommy.agenda.\($0)" }
     private var generation = 0
+
+    // The offline directory is private to this installation and excluded from backups.
+    private var unlockedOwner: String?
+    private func localDirectory(_ uid: String) throws -> URL {
+        var dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("Offline", isDirectory: true).appendingPathComponent(uid, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.complete])
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try dir.setResourceValues(flags)
+        return dir
+    }
+
+    @objc func offline(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let uid = call.getString("uid"), uid.range(of: "^[a-zA-Z0-9_-]{1,128}$", options: .regularExpression) != nil,
+                  let action = call.getString("action") else { call.reject("Usuario no válido."); return }
+            let active = "hommy.local.owner"
+            do {
+                let dir = try self.localDirectory(uid)
+                let cache = dir.appendingPathComponent("index.json")
+                let drafts = dir.appendingPathComponent("drafts.json")
+                let fs = FileManager.default
+                if action == "forget" {
+                    if self.prefs.string(forKey: active) == uid {
+                        self.prefs.removeObject(forKey: active)
+                        self.unlockedOwner = nil
+                    }
+                    if fs.fileExists(atPath: cache.path) { try fs.removeItem(at: cache) }
+                    call.resolve()
+                    return
+                }
+                if action == "sync", let payload = call.getString("payload") {
+                    if let previous = self.prefs.string(forKey: active), previous != uid {
+                        self.unlockedOwner = nil
+                        self.prefs.removeObject(forKey: active)
+                        let old = try self.localDirectory(previous).appendingPathComponent("index.json")
+                        if fs.fileExists(atPath: old.path) { try fs.removeItem(at: old) }
+                    }
+                    try Data(payload.utf8).write(to: cache, options: [.atomic, .completeFileProtection])
+                    self.prefs.set(uid, forKey: active)
+                    call.resolve()
+                    return
+                }
+                guard self.prefs.string(forKey: active) == uid else {
+                    call.reject("Conéctate y abre Inicio para actualizar tu copia."); return
+                }
+                if action == "read" {
+                    let auth = LAContext()
+                    auth.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Abre tus datos de Hommy sin conexión") { ok, _ in
+                        DispatchQueue.main.async {
+                            guard ok, self.prefs.string(forKey: active) == uid else {
+                                call.reject("Desbloquea tu iPhone para consultar la copia."); return
+                            }
+                            do {
+                                let text = try String(contentsOf: cache, encoding: .utf8)
+                                let pending = fs.fileExists(atPath: drafts.path) ? try String(contentsOf: drafts, encoding: .utf8) : "[]"
+                                self.unlockedOwner = uid
+                                call.resolve(["payload":text,"drafts":pending])
+                            } catch { call.reject("Actualiza la copia desde Inicio.") }
+                        }
+                    }
+                    return
+                }
+                if action == "lock" { self.unlockedOwner = nil; call.resolve(); return }
+                guard self.unlockedOwner == uid, action == "save", let payload = call.getString("payload") else {
+                    call.reject("Abre de nuevo tu copia para guardar."); return
+                }
+                try Data(payload.utf8).write(to: drafts, options: [.atomic,.completeFileProtection])
+                call.resolve()
+            } catch { call.reject("No se pudo guardar. Comprueba el espacio del iPhone.") }
+        }
+    }
 
     @objc func diagnostics(_ call: CAPPluginCall) {
         center.getNotificationSettings { settings in
@@ -349,6 +423,7 @@ private final class WindowPreview: UIViewController {
     private let viewAR = ARSCNView()
     private let content = SCNNode()
     private let hint = UILabel()
+    private let guide = UIImageView()
     private let fallback = UIButton(type: .system)
     private var timer: Timer?
     private var placed = false
@@ -375,31 +450,71 @@ private final class WindowPreview: UIViewController {
         viewAR.scene.rootNode.addChildNode(content)
         view.addSubview(viewAR)
         viewAR.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(dragCurtain(_:))))
+        view.backgroundColor = .black
+        let safe = view.safeAreaLayoutGuide
+        let close = UIButton(type: .system)
+        close.setImage(UIImage(systemName: "xmark"), for: .normal)
+        close.tintColor = .white
+        close.accessibilityLabel = "Cerrar cámara"
+        close.backgroundColor = UIColor.black.withAlphaComponent(0.56)
+        close.layer.cornerRadius = 23
+        close.addTarget(self, action: #selector(finish), for: .touchUpInside)
+        let dimensions = UILabel()
+        dimensions.text = "    " + sizeText.replacingOccurrences(of: ".", with: ",") + "    "
+        dimensions.font = .monospacedDigitSystemFont(ofSize: 16, weight: .semibold)
+        dimensions.textAlignment = .center
+        dimensions.textColor = .white
+        dimensions.backgroundColor = close.backgroundColor
+        dimensions.clipsToBounds = true
+        dimensions.layer.cornerRadius = 21
+        guide.image = UIImage(systemName: "viewfinder")
+        guide.contentMode = .scaleAspectFit
+        guide.tintColor = .white
+        guide.layer.shadowOpacity = 0.4
+        guide.layer.shadowRadius = 5
         hint.numberOfLines = 0
         hint.textAlignment = .center
         hint.textColor = .white
         hint.font = .preferredFont(forTextStyle: .headline)
-        hint.backgroundColor = UIColor.black.withAlphaComponent(0.68)
-        let close = UIButton(type: .system)
-        close.setTitle("Cerrar", for: .normal)
-        close.addTarget(self, action: #selector(finish), for: .touchUpInside)
+        hint.adjustsFontForContentSizeCategory = true
+        let sheet = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterialDark))
+        sheet.layer.cornerRadius = 26
+        sheet.layer.cornerCurve = .continuous
+        sheet.clipsToBounds = true
         fallback.addTarget(self, action: #selector(action), for: .touchUpInside)
-        let bar = UIStackView(arrangedSubviews: [close, fallback])
-        bar.backgroundColor = .black
-        bar.distribution = .fillProportionally
-        bar.tintColor = .white
-        let safe = view.safeAreaLayoutGuide
-        for item in [hint,bar] as [UIView] {
+        fallback.backgroundColor = UIColor(red: 166/255, green: 69/255, blue: 90/255, alpha: 1)
+        fallback.layer.cornerRadius = 15
+        fallback.setTitleColor(.white, for: .normal)
+        fallback.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        let stack = UIStackView(arrangedSubviews: [hint, fallback])
+        stack.axis = .vertical
+        stack.spacing = 15
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        sheet.contentView.addSubview(stack)
+        for item in [close,dimensions,guide,sheet] as [UIView] {
             item.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(item)
-            item.leadingAnchor.constraint(equalTo: safe.leadingAnchor).isActive = true
-            item.trailingAnchor.constraint(equalTo: safe.trailingAnchor).isActive = true
         }
         NSLayoutConstraint.activate([
-            hint.topAnchor.constraint(equalTo: safe.topAnchor),
-            hint.heightAnchor.constraint(greaterThanOrEqualToConstant: 82),
-            bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
-            bar.heightAnchor.constraint(equalToConstant: 56)
+            close.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            close.topAnchor.constraint(equalTo: safe.topAnchor, constant: 12),
+            close.widthAnchor.constraint(equalToConstant: 46),
+            close.heightAnchor.constraint(equalToConstant: 46),
+            dimensions.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            dimensions.centerYAnchor.constraint(equalTo: close.centerYAnchor),
+            dimensions.heightAnchor.constraint(equalToConstant: 42),
+            guide.widthAnchor.constraint(equalToConstant: 96),
+            guide.heightAnchor.constraint(equalToConstant: 96),
+            guide.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            guide.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            sheet.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            sheet.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+            sheet.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -12),
+            stack.leadingAnchor.constraint(equalTo: sheet.contentView.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: sheet.contentView.trailingAnchor, constant: -16),
+            stack.topAnchor.constraint(equalTo: sheet.contentView.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(equalTo: sheet.contentView.bottomAnchor, constant: -16),
+            fallback.heightAnchor.constraint(greaterThanOrEqualToConstant: 50)
         ])
         reset()
     }
@@ -426,7 +541,8 @@ private final class WindowPreview: UIViewController {
     private func reset() {
         placed = false
         content.isHidden = true
-        hint.text = sizeText + "\nEncuadra la ventana y mueve el iPhone despacio."
+        guide.isHidden = false
+        hint.text = "Apunta al marco y mueve el iPhone despacio."
         fallback.setTitle("Usar pared al centro", for: .normal)
     }
 
@@ -458,7 +574,9 @@ private final class WindowPreview: UIViewController {
         content.simdPosition = point + normal * 0.025
         content.isHidden = false
         placed = true
-        hint.text = sizeText + "\nArrastra para ajustar la posición."
+        guide.isHidden = true
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        hint.text = "Arrastra la cortina para ajustarla."
         fallback.setTitle("Buscar otra ventana", for: .normal)
     }
 

@@ -27,3 +27,62 @@ html[data-iphone="calendario"] .fs-header input{min-width:0}
 html[data-iphone="calendario"] .modal-content{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 38px)}
 html[data-iphone="configuracion"] .panel :is(.he-users-empty,.empty-state){overflow-wrap:anywhere;word-break:break-word;min-width:0}
 html[data-iphone="configuracion"] .panel .control{min-width:0;max-width:100%}
+.hommy-amount-row:not([hidden]){display:flex;gap:10px;font-size:14px;line-height:1.45;margin:16px 0;align-items:start}
+.hommy-amount-row input{accent-color:#a6455a;width:20px;height:20px;flex:none}
+.local-tile{display:flex;background:white;border-radius:20px;align-items:center;box-shadow:0 4px 18px #45102909;margin:15px 0;overflow:hidden}
+.local-tile a{display:grid;gap:4px;padding:14px 17px;flex:1;text-decoration:none;color:#2d2226;font:15px system-ui}
+.local-tile span{font-size:13px;color:#706469}
+.local-tile button{border:none;font-size:24px;border-radius:50%;width:44px;height:44px;background:#f9eef0;color:#972f49;margin-right:12px}
+#local-login:not([hidden]),.local-shortcut:not([hidden]),#review-note:not([hidden]){display:block;margin:12px auto;text-align:center;color:#91384d;font:600 14px/1.4 system-ui;padding:10px}
+.local-shortcut:not([hidden]){position:fixed;top:calc(64px + env(safe-area-inset-top));right:12px;background:#fff0f2;border-radius:16px;z-index:9999}
+#local-page{margin:0;background:#f6f4f5;color:#2b2326;font:16px/1.4 -apple-system,system-ui,sans-serif}
+#local-page *{box-sizing:border-box}
+#local-page main{padding:calc(12px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom));max-width:650px;margin:auto}
+#local-page header{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#local-page a{font-weight:600;color:#983d53;text-decoration:none}
+#local-page h1{font-size:32px;letter-spacing:-1.3px;margin:22px 0 0}
+#local-page h2{font-size:21px;letter-spacing:-.7px;margin:4px 0}
+#local-page p,#net{font-size:14px;color:#675b60;margin:7px 0}
+#local-page article,#local-page form{margin:12px 0;background:white;border-radius:20px;padding:18px;box-shadow:0 3px 14px #40213208;overflow-wrap:anywhere}
+#local-page button,#local-page input,#local-page select,#local-page textarea{display:block;width:100%;font:inherit;border:none;border-radius:14px;padding:13px;margin:8px 0;min-height:46px;background:white;color:#30282b}
+#local-page [hidden]{display:none!important}
+#local-page button{font-weight:600;color:white;background:#a6455a}
+#local-page button.light,#local-page form :is(select,input,textarea){background:#f7eff1;color:#802e42}
+#local-page label{display:block;font-weight:600;margin-top:18px}
+#local-page #pending{margin:24px 0}
+#local-page #pending article{border-left:4px solid #be9e5c}
+#local-page #lookup{border:1px solid #e7dce1}
+#local-page form{scroll-margin-top:calc(20px + env(safe-area-inset-top))}
+/* Keep the product and its actual dimensions alongside the live model. */
+html[data-iphone="ar-homeeasy-v3"] {
+  body{background:#f4f3f5}
+  .shell{padding:10px 14px calc(135px + env(safe-area-inset-bottom))}
+  .app-frame{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+  .viewer-card,.controls-card,.controls-body,.product-panel:not([hidden]){display:contents}
+  .product-panel[hidden],.title-wrap p,.viewer-tools,.product-copy,.eyebrow,.controls-header,.section:has(.measure-grid) .section-title{display:none}
+  .viewer-header{order:0;padding:6px 4px 2px;background:none;border:0}
+  .viewer-title-row{display:flex;align-items:center;gap:6px}
+  .title-wrap h1{font:700 26px/1.15 -apple-system,system-ui;letter-spacing:-1px}
+  .product-summary{margin-top:5px;font:500 14px/1.35 -apple-system,system-ui;color:#736a70}
+  .ready-pill{margin:0;font-size:12px;padding:6px 9px;min-height:29px;max-width:108px;white-space:normal}
+  .stage-shell{order:1;padding:0}
+  .stage{height:clamp(240px,33svh,390px);min-height:0;border-radius:24px;background:#e8e3e0}
+  model-viewer{background:radial-gradient(ellipse at 60% 10%,#faf8f6,#dcd3ce)}
+  .gesture-hint{font-size:11px;bottom:8px;padding:6px 11px}
+  .controls-body .section{order:5;margin:0;background:white;border:0;border-radius:18px;padding:16px;box-shadow:0 2px 10px #35101b05}
+  .controls-body>.section:first-child{order:2;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 15px}
+  .controls-body>.section:first-child .section-title{margin:0}
+  .controls-body>.section:first-child small{display:none}
+  .product-select{font-size:16px;flex:1;max-width:70%;height:44px;min-height:44px}
+  .product-panel .section:has(.measure-grid){order:3}
+  .field label,.section-title label{font-size:14px;color:#42343b}
+  .measure-grid{grid-template-columns:1fr 1fr;gap:12px}
+  .unit-wrap input{font-size:18px;min-height:46px}
+  .status,.qa{order:7}
+  .viewer-footer{display:block;position:fixed;z-index:100;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(18px);border-top:1px solid #eae5e8}
+  .ar-button{min-height:52px;background:#a6455a;border-radius:16px;font:600 17px -apple-system,system-ui;box-shadow:none}
+  .viewer-caption,#placement-note{margin:0 0 9px;font-size:13px;line-height:1.32;text-align:center;color:#5f555a}
+  #placement-note:empty,.app-frame:has(#placement-note:not(:empty)) .viewer-caption{display:none}
+  #placement-note{order:8}
+  .viewer-card:has(#placement-note:not(:empty)) .viewer-footer{padding-top:12px}
+}
