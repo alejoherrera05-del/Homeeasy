@@ -1,0 +1,10 @@
+<section id="diagnostico" aria-labelledby="diag-title">
+ <div class="diag-row"><h3 id="diag-title">Diagnóstico de Hommy</h3><button id="diag-toggle" type="button" aria-pressed="false">Activar</button></div>
+ <p id="diag-help">Registra en este iPhone las últimas 120 incidencias y mediciones, sin contraseñas, datos de clientes ni mensajes. Solo se comparte si tú lo decides. Al cerrar sesión se borra el registro.</p>
+ <div id="diag-details" hidden>
+  <output id="diag-count" aria-live="polite"></output>
+  <details><summary>Revisar informe</summary><pre id="diag-text" tabindex="0"></pre></details>
+  <div class="diag-row"><button id="diag-share" type="button">Compartir informe</button><button type="button" id="diag-clear">Borrar</button></div>
+ </div>
+ <output id="diag-note" role="status"></output>
+</section>

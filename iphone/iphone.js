@@ -1,5 +1,27 @@
 (() => {
   const native = () => window.Capacitor?.Plugins?.Hommy
+  const validNumber = value => /^\d+$/.test(String(value).trim()) && Number(value)>0
+  window.numeroHommy = async (url,key,id) => {
+    const field=document.getElementById(id)
+    try {
+      const res=await fetch(url+'?'+key+'=1')
+      const data=await res.json()
+      if(!res.ok||data?.status!=='ok'||!validNumber(data[key]))throw Error()
+      field.innerText=String(data[key]).trim()
+    } catch {
+      window.hommyLog('sin número')
+      const retry=document.createElement('button')
+      retry.textContent='Reintentar'
+      retry.type='button'
+      retry.onclick=()=>{field.textContent='…';window.numeroHommy(url,key,id)}
+      field.replaceChildren(retry)
+    }
+  }
+  window.verificarNumeroHommy = id => {
+    if(validNumber(document.getElementById(id)?.innerText))return true
+    alert('Falta confirmar el número del documento. Revisa la conexión y pulsa Reintentar junto al número.')
+    return false
+  }
   window.prepareFaceSession = async () => {
     if (!document.querySelector('#iphone-face')?.checked) return false
     const plugin = native()
@@ -46,9 +68,10 @@
             reader.readAsDataURL(blob)
           })
           if (studio.controller.current !== model) throw Error('La configuración cambió. Vuelve a abrir la vista.')
+          window.hommyLog('AR solicitado')
           await native().place({width,height,base64})
           note.textContent = ''
-        } catch (error) { note.textContent = error.message }
+        } catch (error) { window.hommyLog('error AR'); note.textContent = error.message }
         finally {
           if (url) URL.revokeObjectURL(url)
           if (studio.controller.current === model) place.disabled = false
@@ -65,10 +88,10 @@
       try {
         await native().testAlert()
         result.textContent = 'Ve a la pantalla de inicio del iPhone. El aviso llegará en 10 segundos.'
-      } catch (error) { result.textContent = error.message }
+      } catch (error) { window.hommyLog('fallo de aviso'); result.textContent = error.message }
       finally { demo.disabled = false }
     }
-    async function update(action) {
+    async function update(action,kind) {
       lock.disabled = alert.disabled = true
       result.textContent = ''
       try {
@@ -77,9 +100,12 @@
           button.textContent = state[key] ? 'Desactivar' : 'Activar'
           button.onclick = () => update(async ()=>{
             return key==='alerts' ? window.HommyNotices.setAlerts(!(await native().status()).alerts) : native().lock({enabled:!state.lock})
-          })
+          },key)
         }
-      } catch(e) { result.textContent = e.message }
+      } catch(e) {
+        if(kind)window.hommyLog(kind==='lock'?'fallo de bloqueo':'fallo de aviso')
+        result.textContent = e.message
+      }
       finally { lock.disabled = alert.disabled = false }
     }
     await update(()=>native().status())

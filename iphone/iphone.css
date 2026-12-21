@@ -1,0 +1,21 @@
+#diagnostico{margin:16px 0;padding:18px;background:white;border-radius:20px;box-shadow:0 3px 17px #4920320a;color:#332b2e;font:15px/1.45 -apple-system,system-ui,sans-serif;min-width:0}
+#diagnostico h3{font-size:17px;letter-spacing:-.4px;margin:0}
+#diagnostico p,#diag-count,#diag-note{font-size:14px;color:#675960;margin:10px 0}
+#diagnostico .diag-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#diagnostico button{background:#fbecef;color:#883247;border:0;border-radius:13px;padding:10px 14px;font:600 14px -apple-system,system-ui;min-height:44px}
+#diagnostico button[aria-pressed=false],#diagnostico #diag-share{background:#a6455a;color:#fff}
+#diagnostico summary{padding:14px 0;font-weight:600}
+#diagnostico pre{max-height:245px;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;-webkit-user-select:text;user-select:text}
+#diagnostico [hidden]{display:none!important}
+#iphone-lock,#iphone-alert,#iphone-test{min-height:44px}
+#iphone-result,#iphone-sync{display:block;margin-top:8px;font-size:14px;line-height:1.45}
+#loginForm .iphone-face-option{max-width:100%;gap:9px;min-height:38px;margin-left:1px}
+html[data-iphone="calendario"] header#homeeasy-app-header{display:block;padding:0}
+html[data-iphone="calendario"] #homeeasy-app-header .he-app-header-inner{gap:4px}
+html[data-iphone="calendario"] #homeeasy-app-header .header-icons{gap:4px}
+html[data-iphone="calendario"] #homeeasy-app-header .he-app-header-brand{max-width:calc(100% - 218px)}
+@media(max-width:410px){html[data-iphone="calendario"] #homeeasy-app-header .he-app-header-wordmark,html[data-iphone="calendario"] #homeeasy-app-header .he-app-header-divider{display:none}}
+@media(max-width:720px){
+html[data-iphone="documentos"] nav.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+html[data-iphone="documentos"] nav.tabs .tab{min-width:0;width:100%;height:auto;min-height:44px;white-space:normal;font-size:13px;padding:6px}
+}

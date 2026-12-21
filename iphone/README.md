@@ -23,3 +23,9 @@ En Configuración → Seguridad → Este iPhone, activa **Avisos del equipo y la
 - Esta entrega usa notificaciones locales. Para recibir actividad nueva con la app cerrada en iOS se necesita distribución firmada con la capacidad de notificaciones push, registro de dispositivos y envío remoto autorizado desde el servidor mediante APNs.
 
 Para comprobar la recepción con dos cuentas, deja la primera con los avisos activos y espera a que indique que la sincronización terminó. Cuando otra persona haga una operación legítima desde la web, vuelve a Hommy. Comprueba el nombre y el tipo de operación, y que el aviso no se repita al reabrir la app.
+
+## Compilación 8
+
+En Mi perfil o en Configuración → Seguridad, busca Diagnóstico de Hommy. Pulsa Activar, reproduce el problema y vuelve para pausar y revisar el informe. El registro conserva en el dispositivo hasta 120 eventos técnicos. Compartir informe abre la hoja de iOS para que elijas el destino. Borrar elimina los registros y cerrar sesión también desactiva la captura. Los estados de cámara, biometría, profundidad y avisos describen la disponibilidad al consultar el informe. Comprueba los sensores con una ventana física y un iPhone compatible.
+
+En iOS, si falta el consecutivo de una cotización, pedido o abono, pulsa Reintentar junto al número antes de procesar el documento.
