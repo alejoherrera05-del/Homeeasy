@@ -23,7 +23,6 @@
     return false
   }
   window.prepareFaceSession = async () => {
-    if (!document.querySelector('#iphone-face')?.checked) return false
     const plugin = native()
     if (!plugin) throw Error('Face ID solo está disponible en la app de iPhone.')
     if (!(await plugin.status()).lock) await plugin.lock({enabled:true})
