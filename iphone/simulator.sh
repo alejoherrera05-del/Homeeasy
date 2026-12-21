@@ -13,7 +13,7 @@ import json,sys
 devices=json.load(sys.stdin)["devices"]
 phones=[(tuple(map(int,r.split("iOS-")[-1].split("-"))),d["name"],d["udid"]) for r in devices if ".iOS-" in r for d in devices[r] if d["name"].startswith("iPhone")]
 if not phones: sys.exit("No hay simuladores de iPhone disponibles")
-choice=min(phones,key=lambda p:(p[1]!="iPhone 16",p[1]))
+choice=min(phones,key=lambda p:(p[1]!="iPhone 16 Pro Max",p[1]!="iPhone 17 Pro Max",p[1]))
 print(choice,file=sys.stderr)
 print(choice[2])')
   echo "$device" > build/iphone-id

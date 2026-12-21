@@ -1,9 +1,10 @@
 // Loaded only into the isolated simulator copy. No real accounts, messages or saves.
 (()=>{
-const who={uid:'qa-local',nombre:'Andrea Demo',email:'demo@example.test',rol:'ADMIN',estado:'ACTIVO'}
+const who={uid:'qa-local',nombre:'Andrea Demo',email:'demo@example.test',rol:'ADMINISTRADOR',estado:'ACTIVO'}
 const login=location.pathname.endsWith('login.html')
 window.HOMEEASY_AUTH_CONFIG={enabled:true}
 window.HomeEasyAuth={
+ requestBackend:async()=>({status:'success',roles:[{rol:'ADMINISTRADOR',protegido:true}],configuracion:{},catalogo:[{id:'agenda.read',nombre:'Consultar agenda'}],usuarios:[who]}),
  isConfigured:()=>true,safeReturnUrl:()=> 'index.html', getAppSessionToken:()=> 'local-fixture',
  restoreSession:async()=>null, getCurrentProfile:()=>who,getCurrentUser:()=>who,
  getCachedHomeEasySession:()=>login?null:{profile:who,permissions:['*']},
@@ -27,7 +28,14 @@ window.fetch=async(input,options={})=>{
  let p={}
  try{p=JSON.parse(options.body||'{}')}catch{}
  const type=p.tipo||u.searchParams.get('tipo')
- let result=data
+ let result={...data,nextRecibo:'850',nextPedido:'8002',nextCotizacion:'8050'}
+ if(type==='COSTOS_OPCIONES')result={status:'ok',version:'Demo',validThrough:'2030-10-15',currency:'COP',products:[{id:'onda-demo',name:'Velo de prueba',family:'onda',method:'area',configurations:[],addons:[]}]}
+ if(type==='COSTOS_COTIZAR')result={status:'ok',quote:{ok:false,items:[],products:0,error:'Faltan medidas'}}
+ if(u.searchParams.has('listaClientes'))result={status:'ok',clientes:[client]}
+ if(type==='HISTORIAL_CLIENTE')result={status:'found',cliente:client,ordenes:[],cotizaciones:[]}
+ if(u.searchParams.has('nextCotizacion')&&sessionStorage.getItem('qa-retried')!=='yes'){
+   result=data;sessionStorage.setItem('qa-retried','yes')
+ }
  if(type==='VALIDAR_PIN_CAJA')result={status:'success',valido:true,sessionToken:'fixture'}
  if(type==='GET_REPORTES')result={...data,ordenes:[]}
  if(u.searchParams.has('buscarCliente'))result={...data,...client}
