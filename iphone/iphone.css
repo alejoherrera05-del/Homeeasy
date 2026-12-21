@@ -29,30 +29,6 @@ html[data-iphone="configuracion"] .panel :is(.he-users-empty,.empty-state){overf
 html[data-iphone="configuracion"] .panel .control{min-width:0;max-width:100%}
 .hommy-amount-row:not([hidden]){display:flex;gap:10px;font-size:14px;line-height:1.45;margin:16px 0;align-items:start}
 .hommy-amount-row input{accent-color:#a6455a;width:20px;height:20px;flex:none}
-.local-tile{display:flex;background:white;border-radius:20px;align-items:center;box-shadow:0 4px 18px #45102909;margin:15px 0;overflow:hidden}
-.local-tile a{display:grid;gap:4px;padding:14px 17px;flex:1;text-decoration:none;color:#2d2226;font:15px system-ui}
-.local-tile span{font-size:13px;color:#706469}
-.local-tile button{border:none;font-size:24px;border-radius:50%;width:44px;height:44px;background:#f9eef0;color:#972f49;margin-right:12px}
-#local-login:not([hidden]),.local-shortcut:not([hidden]),#review-note:not([hidden]){display:block;margin:12px auto;text-align:center;color:#91384d;font:600 14px/1.4 system-ui;padding:10px}
-.local-shortcut:not([hidden]){position:fixed;top:calc(64px + env(safe-area-inset-top));right:12px;background:#fff0f2;border-radius:16px;z-index:9999}
-#local-page{margin:0;background:#f6f4f5;color:#2b2326;font:16px/1.4 -apple-system,system-ui,sans-serif}
-#local-page *{box-sizing:border-box}
-#local-page main{padding:calc(12px + env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom));max-width:650px;margin:auto}
-#local-page header{display:flex;align-items:center;justify-content:space-between;min-height:44px}
-#local-page a{font-weight:600;color:#983d53;text-decoration:none}
-#local-page h1{font-size:32px;letter-spacing:-1.3px;margin:22px 0 0}
-#local-page h2{font-size:21px;letter-spacing:-.7px;margin:4px 0}
-#local-page p,#net{font-size:14px;color:#675b60;margin:7px 0}
-#local-page article,#local-page form{margin:12px 0;background:white;border-radius:20px;padding:18px;box-shadow:0 3px 14px #40213208;overflow-wrap:anywhere}
-#local-page button,#local-page input,#local-page select,#local-page textarea{display:block;width:100%;font:inherit;border:none;border-radius:14px;padding:13px;margin:8px 0;min-height:46px;background:white;color:#30282b}
-#local-page [hidden]{display:none!important}
-#local-page button{font-weight:600;color:white;background:#a6455a}
-#local-page button.light,#local-page form :is(select,input,textarea){background:#f7eff1;color:#802e42}
-#local-page label{display:block;font-weight:600;margin-top:18px}
-#local-page #pending{margin:24px 0}
-#local-page #pending article{border-left:4px solid #be9e5c}
-#local-page #lookup{border:1px solid #e7dce1}
-#local-page form{scroll-margin-top:calc(20px + env(safe-area-inset-top))}
 /* Keep the product and its actual dimensions alongside the live model. */
 html[data-iphone="ar-homeeasy-v3"] {
   body{background:#f4f3f5}
@@ -86,3 +62,11 @@ html[data-iphone="ar-homeeasy-v3"] {
   #placement-note{order:8}
   .viewer-card:has(#placement-note:not(:empty)) .viewer-footer{padding-top:12px}
 }
+
+html[data-iphone="clientes"] #cargando_clientes{display:none!important}
+#pending-receipts:not([hidden]){display:grid;gap:10px;margin:12px auto;padding:0 14px;max-width:660px}
+#pending-receipts article{padding:14px 16px;border:1px solid #ebdde2;border-radius:18px;color:#502c36;background:white;box-shadow:0 3px 8px #4616210a;font:14px/1.4 -apple-system,system-ui,sans-serif}
+#pending-receipts p{margin:5px 0;overflow-wrap:anywhere}
+#pending-receipts button{background:#a6455a;border:none;color:#fff;min-height:44px;border-radius:14px;padding:10px 15px;margin:6px 8px 0 0;font-weight:600}
+#pending-receipts .light{background:#f7ebef;color:#89364a}
+html[data-cached-client] .v31-tabs button:last-child,html[data-cached-client] .v31-doc-menu,html[data-cached-client] .v31-history-panel,html[data-cached-client] .v31-order-actions{display:none}

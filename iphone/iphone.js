@@ -13,7 +13,7 @@
       const retry=document.createElement('button')
       retry.textContent='Reintentar'
       retry.type='button'
-      retry.onclick=()=>{field.textContent='…';window.numeroHommy(url,key,id)}
+      retry.onclick=()=>{field.textContent='…';if(key==='nextRecibo'&&window.receiptNumber)window.receiptNumber(url);else window.numeroHommy(url,key,id)}
       field.replaceChildren(retry)
     }
   }
