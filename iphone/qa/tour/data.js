@@ -1,5 +1,8 @@
 // Loaded only into the isolated simulator copy. No real accounts, messages or saves.
 (()=>{
+let online=!['clientes.html','abono.html'].some(f=>location.pathname.endsWith(f))
+Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>online})
+window.setTestNetwork=value=>{online=value;window.dispatchEvent(new Event(value?'online':'offline'))}
 const who={uid:'qa-local',nombre:'Andrea Demo',email:'demo@example.test',rol:'ADMINISTRADOR',estado:'ACTIVO'}
 const login=location.pathname.endsWith('login.html')
 window.HOMEEASY_AUTH_CONFIG={enabled:true}
@@ -25,6 +28,7 @@ const data={status:'ok',configuracion:{empresa:{nombre:'HomeEasy'}},version:1, c
 window.fetch=async(input,options={})=>{
  const u=new URL(input.url||input,location.href)
  if(!/^https?:$/.test(u.protocol)||u.host===location.host||['cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.gstatic.com','unpkg.com'].includes(u.hostname))return original(input,options)
+ if(!online)throw new TypeError('QA fuera de línea')
  let p={}
  try{p=JSON.parse(options.body||'{}')}catch{}
  const type=p.tipo||u.searchParams.get('tipo')

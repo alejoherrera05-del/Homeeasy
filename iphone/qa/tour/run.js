@@ -14,17 +14,32 @@
   if(window.frameForQA)await window.frameForQA(report)
   else await Capacitor.Plugins.Hommy.qaFrame({data:JSON.stringify(report)})
  }
- const pages=['index','local','configuracion','ar-homeeasy-v3']
+ const pages=['index','clientes','abono','configuracion','ar-homeeasy-v3']
  await wait(name==='index'?9800:1400)
  try{
  switch(name){
  case 'index':
-  click('#local-refresh')
-  for(let i=0;i<30&&!$('#local-sync')?.textContent.includes('Actualizado');i++)await wait(400)
-  if(!$('#local-sync')?.textContent.includes('Actualizado'))errors.push('Sin copia')
-  await frame('01-inicio');break
- case 'local':
-  await frame('02-apertura');break
+  for(let i=0;i<30&&!localStorage.getItem('hommy.copia.v1');i++)await wait(400)
+  if(!localStorage.getItem('hommy.copia.v1'))errors.push('Sin copia')
+  if(document.querySelector('.local-tile,#local-refresh,[href="local.html"]'))errors.push('Pantalla adicional')
+  await frame('01-inicio')
+  window.setTestNetwork(false);await frame('02-sin-red');break
+ case 'clientes':
+  window.setTestNetwork(false)
+  set('#cedula_busqueda','Demo');await frame('03-buscar')
+  click('#sugerencias div');await frame('04-cliente')
+  if(!$('.v31-order'))errors.push('Falta pedido')
+  break
+ case 'abono':
+  set('#numeroOP','8001');click('.btn-search-op');await wait(450)
+  set('#valorAbono','120000');set('#medioPago','EFECTIVO');set('#conceptoAbono','Abono de prueba')
+  await frame('05-recibo')
+  click('#btn-confirmar-abono');await frame('06-pendiente',1500)
+  if(!$('#pending-receipts article'))errors.push('Falta recibo')
+  window.setTestNetwork(true);await frame('07-reconexion',1400)
+  click('#pending-receipts button:not(.light)')
+  if($('#valorAbono').value.replace(/\D/g,'')!=='120000')errors.push('Falta importe')
+  await frame('08-revision',1200);break
  case 'configuracion':
   click('.mobile-tab[data-section="seguridad"]')
   const amounts=$('#hommy-amounts')
