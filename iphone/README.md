@@ -29,3 +29,13 @@ Para comprobar la recepción con dos cuentas, deja la primera con los avisos act
 En Mi perfil o en Configuración → Seguridad, busca Diagnóstico de Hommy. Pulsa Activar, reproduce el problema y vuelve para pausar y revisar el informe. El registro conserva en el dispositivo hasta 120 eventos técnicos. Compartir informe abre la hoja de iOS para que elijas el destino. Borrar elimina los registros y cerrar sesión también desactiva la captura. Los estados de cámara, biometría, profundidad y avisos describen la disponibilidad al consultar el informe. Comprueba los sensores con una ventana física y un iPhone compatible.
 
 En iOS, si falta el consecutivo de una cotización, pedido o abono, pulsa Reintentar junto al número antes de procesar el documento.
+
+## Compilación 9
+
+En Inicio, Hommy actualiza **En este iPhone** al abrir con conexión y sesión válida, al recuperar la conexión y bajo demanda con la flecha de actualización. Conserva la última copia útil si falla la red. La consulta sin conexión requiere la misma cuenta, el código o la biometría del dispositivo y una copia de menos de 24 horas. Para reiniciar la app sin señal es necesario haber elegido mantener la sesión. Los datos locales de esta función usan protección completa de archivos iOS y se excluyen del respaldo. Al salir se borra el índice y los borradores quedan reservados a la misma cuenta en este dispositivo.
+
+El índice usa los datos de clientes y órdenes de init=LOAD. Consultar clientes requiere clientes.read. Ver pedidos con saldo requiere pedidos.read y abonos.read. Preparar el abono también requiere abonos.write. El saldo de la copia es orientativo. Se permite un borrador por orden. Al recuperar la conexión, pulsa **Revisar con conexión**, verifica el historial y confirma el recibo desde la pantalla habitual. Si un envío quedó sin respuesta, revisa antes el historial y la caja. El borrador no se reenvía automáticamente ni genera un PDF oficial.
+
+Con los avisos habilitados y reportes.read, se consulta el informe como máximo una vez cada cinco minutos tras una lectura correcta mientras se usa o reabre Hommy. Se avisa al cumplir la meta y superar el total del mes anterior. En Configuración → Seguridad puedes activar el importe que falta, como máximo una vez al día. Si ambas ventas están empatadas, hace falta un peso adicional para superar el mes pasado. Las notificaciones comerciales son locales y requieren la app activa para consultar novedades.
+
+El visor muestra primero el modelo, producto y medidas. La cámara usa encuadre central, las medidas y el ajuste por arrastre. La detección automática de una ventana depende de ARKit y del entorno.
