@@ -32,7 +32,14 @@ test('el formulario de iOS espera un toque antes de mostrar el teclado',()=>{
 test('la copia para iPhone enlaza acceso, notificación de prueba y colocación',()=>{
   const login=readFileSync('www/login.html','utf8')
   assert.match(login,/id="iphone-face"/)
-  assert.match(login,/await window.prepareFaceSession\(\)/)
+  assert.match(login,/protectSession:keep\?window.prepareFaceSession:null/)
+  assert.doesNotMatch(login,/await window.prepareFaceSession/)
+  const auth=readFileSync('www/homeeasy-auth.js','utf8')
+  const signIn=auth.split('async function signIn(')[1].split('async function refreshSession(')[0]
+  const protect=signIn.indexOf('await options.protectSession()')
+  assert.ok(signIn.indexOf('await requestFirebase(')>=0 && protect>signIn.indexOf('await requestFirebase('))
+  assert.ok(signIn.indexOf('sessionFromSignIn(')>protect)
+  assert.doesNotMatch(readFileSync('../homeeasy-auth.js','utf8'),/options\.protectSession/)
   assert.match(readFileSync('www/configuracion.html','utf8'),/id="iphone-test"/)
   assert.match(readFileSync('www/ar-homeeasy-v3.html','utf8'),/Colocar en mi ventana/)
 })
@@ -300,4 +307,13 @@ test('Inicio, Clientes y Abonos usan recursos incluidos y los controles de siemp
  for(const hook of ['VERIFICAR_SALDO','obtenerIntentoAbono',"localPayment('sending'","requestId: requestIdAbono","localPayment('done')",'handleSavedReceipt(ordenActual)'])assert.ok(form.includes(hook))
  assert.match(readFileSync('ios/App/App/SceneDelegate.swift','utf8'),/completeFileProtection/)
  assert.doesNotMatch(readFileSync('local.js','utf8'),/location[.](replace|assign)|local-sync|local-refresh/)
+})
+test('Caja y acceso de iPhone incluyen recursos locales y un teclado adaptable',()=>{
+  for(const page of ['caja','login','calendario','configuracion','cotizacion','pedido']){
+    const html=readFileSync('www/'+page+'.html','utf8')
+    assert.doesNotMatch(html,/(?:href|src)="https:\/\/[^"]*(?:font-awesome\/6\.4\.0|bootstrap@5\.3\.0|sweetalert2@11)/)
+  }
+  const css=readFileSync('www/iphone.css','utf8')
+  assert.match(css,/#pin-screen\s*\{[^}]*overflow-y:auto/)
+  assert.match(css,/@media \(orientation:landscape\)[\s\S]*#pin-screen \.pin-pad \{grid-area:/)
 })

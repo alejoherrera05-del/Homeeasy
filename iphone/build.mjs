@@ -4,6 +4,15 @@ mkdirSync('www')
 for (const dir of ['assets','hommy-frames','production','products','clientes-prueba'])
   cpSync('../'+dir,'www/'+dir,{recursive:true,filter:path=>!path.split('/').at(-1).startsWith('.')})
 for(const name of readdirSync('..')){
+  if(name==='homeeasy-auth.js'){
+    // Only the phone build requests device protection, after Firebase accepts
+    // the password and before the session or refresh token can be persisted.
+    const auth=readFileSync('../'+name,'utf8')
+    const marker='const session = sessionFromSignIn(payload, persistence, {'
+    if(auth.split(marker).length!==2) throw Error('Revisar el inicio de sesión de iOS')
+    writeFileSync('www/'+name,auth.replace(marker,'if (options?.protectSession) await options.protectSession();\n        '+marker))
+    continue
+  }
   if (/\.(js|css|png|jpe?g|webmanifest)$/i.test(name)) cpSync('../'+name,'www/'+name)
   if (!name.endsWith('.html')) continue
   let html=readFileSync('../'+name,'utf8')
@@ -11,7 +20,7 @@ for(const name of readdirSync('..')){
     // Deja que el usuario decida cuándo abrir el teclado del iPhone.
     html=html.replace('setTimeout(()=>passwordInput.focus(),120)','')
     .replace('<div class="options">', `<label class="remember iphone-face-option"><input type="checkbox" id="iphone-face">Mantener mi sesión con Face ID</label><div class="options">`)
-    .replace('await auth.signIn(email,password,{remember:rememberInput.checked});', 'const keep=await window.prepareFaceSession();await auth.signIn(email,password,{remember:keep||rememberInput.checked});')
+    .replace('await auth.signIn(email,password,{remember:rememberInput.checked});', 'const keep=document.getElementById("iphone-face").checked;await auth.signIn(email,password,{remember:keep||rememberInput.checked,protectSession:keep?window.prepareFaceSession:null});')
   }
   if(name==='ar-homeeasy-v3.html'){
     html=html.replace(/Cuando el modelo esté listo,[^<]+/,'Apunta al marco para colocar la cortina a escala.')
@@ -45,7 +54,7 @@ for(const name of readdirSync('..')){
     html=html.slice(0,first)+'window.numeroHommy(URL_G,"'+key+'","'+field+'");'+html.slice(last)
     html=html.replace(head,head+'\n        if (!window.verificarNumeroHommy("'+field+'")) return;')
   }
-  if(['index.html','clientes.html','abono.html'].includes(name)){
+  if(name!=='clientes-modelo-v31.html'){
     html=html.replace(/<link [^>]*rel="preconnect"[^>]*>/g,'')
       .replaceAll('https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/','ui/bootstrap/dist/')
       .replaceAll('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css','ui/icons/css/all.min.css')
@@ -104,7 +113,7 @@ for(const name of readdirSync('..')){
 cpSync('iphone.js','www/iphone.js')
 cpSync('avisos.js','www/avisos.js')
 for (const file of ['diagnostico.js','iphone.css','local.js']) cpSync(file,'www/'+file)
-// Resources rendered by the three screens must survive a cold start without a network.
+// Bundle shared UI resources so a slow network cannot block the first render.
 const ship=(file,dest=file)=>cpSync('node_modules/'+file,'www/ui/'+dest,{recursive:true})
 for(const file of ['dist/css/bootstrap.min.css','dist/js/bootstrap.bundle.min.js','LICENSE'])ship('bootstrap/'+file)
 for(const file of ['css/all.min.css','webfonts','LICENSE.txt'])ship('@fortawesome/fontawesome-free/'+file,'icons/'+file)
