@@ -56,7 +56,19 @@
   for(const [i,tab] of ['billing','package','official','history'].entries()){click('[data-tab="'+tab+'"]'); await frame(21+i+'-doc-'+tab)}break
  case 'calendario':
   await frame('25-agenda');click('.fab');set('#eventType','Visitas técnicas');set('#eventTitle','Medir ventana de sala');await frame('26-nueva-visita')
-  click('#eventModal .btn-cancel');click('[onclick="abrirProximos()"]');await frame('27-proximos');break
+  click('#eventModal .btn-cancel');click('[onclick="abrirProximos()"]');await frame('27-proximos')
+  for(const [id,fn] of [['upcomingModal','cerrarProximos'],['searchModal','cerrarBuscador']]){
+    if(id==='searchModal'){
+      click('[onclick="abrirBuscador()"]');set('#searchInput','ventana')
+      await frame('27b-buscar')
+    }
+    const button=$('#'+id+' [role="button"]')
+    const bounds=button.getBoundingClientRect()
+    if(!button.contains(document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2)))errors.push('Flecha bloqueada '+id)
+    button.click()
+    if($('#'+id).offsetHeight)errors.push('No se pudo cerrar '+id)
+  }
+  await frame('27c-volver');break
  case 'perfil':await frame('28-perfil')
   if($('#diag-toggle')){
     $('#diag-toggle').scrollIntoView({block:'center'});click('#diag-toggle');await frame('28b-diagnostico')
@@ -67,6 +79,14 @@
   for(const [i,tab] of [...document.querySelectorAll('.mobile-tab')].entries()){
     tab.click();tab.scrollIntoView({block:'nearest',inline:'center'});window.scrollTo(0,0)
     await frame(30+i+'-config-'+tab.dataset.section)
+    if(tab.dataset.section==='roles'){
+      const panel=$('#panel-roles')
+      const box=document.createElement('div')
+      box.className='he-users-empty'
+      box.textContent='No se pudieron cargar los roles. '+ 'Prueba'.repeat(22)
+      panel.replaceChildren(box)
+      await frame('42-error-largo')
+    }
     if(tab.dataset.section==='seguridad'&&$('#diag-toggle')){
       if($('#diag-toggle').getAttribute('aria-pressed')==='false')click('#diag-toggle')
       click('#diagnostico summary');$('#diagnostico').scrollIntoView({block:'center'});await frame('49-diagnostico')

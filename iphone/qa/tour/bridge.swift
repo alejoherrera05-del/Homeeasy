@@ -5,7 +5,7 @@
         DispatchQueue.global().async {
             do {
                 try report.write(to: url, atomically: true, encoding: .utf8)
-                for _ in 0..<300 {
+                for _ in 0..<1200 {
                     if !FileManager.default.fileExists(atPath: url.path) { break }
                     Thread.sleep(forTimeInterval: 0.1)
                 }

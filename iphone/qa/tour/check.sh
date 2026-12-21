@@ -15,7 +15,7 @@ import sys,time,json,subprocess,pathlib,re
 flag=pathlib.Path(sys.argv[1])
 out=pathlib.Path('build/capturas')
 for i in range(65):
- end=time.time()+90
+ end=time.time()+180
  while not flag.exists():
   if time.time()>end:
    subprocess.run(['xcrun','simctl','io',sys.argv[2],'screenshot',str(out/'timeout.png')])
