@@ -1,4 +1,5 @@
 set -eu
+if [ -f qa/tour/run.js ]; then exec bash qa/tour/check.sh; fi
 cp qa/notification.swift ios/App/
 ruby -rxcodeproj -e 'puts Xcodeproj::VERSION' || gem install xcodeproj --user-install --no-document
 ruby qa/add-tests.rb
